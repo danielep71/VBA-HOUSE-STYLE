@@ -8,8 +8,10 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +78,7 @@ class CheckerTest(unittest.TestCase):
                   raw: bytes | None = None) -> list[str]:
         path = self.dir / f"{name}{suffix}"
         path.write_bytes(raw if raw is not None else text.encode("latin-1"))
-        return [f"{level} {msg}" for level, _, msg in cvs.check(path, 120)]
+        return [f"{level} {msg}" for level, _, _, msg in cvs.check(path, 120)]
 
     def assertFinding(self, findings: list[str], fragment: str) -> None:
         self.assertTrue(any(fragment in f for f in findings),
@@ -1178,39 +1180,40 @@ class CheckerTest(unittest.TestCase):
 
     def test_github_format_error_and_warning(self) -> None:
         path = Path("src") / "M_Test.bas"
-        self.assertEqual(cvs.format_finding("github", path, "ERROR", 3, "tab character"),
-                         "::error file=src/M_Test.bas,line=3,title=vba-house-style::"
+        self.assertEqual(cvs.format_finding("github", path, "ERROR", 3, "Tab",
+                                            "tab character"),
+                         "::error file=src/M_Test.bas,line=3,title=vba-house-style/Tab::"
                          "tab character")
-        self.assertEqual(cvs.format_finding("github", path, "WARN", 7, "Next without the "
-                                            "counter name"),
-                         "::warning file=src/M_Test.bas,line=7,title=vba-house-style::"
-                         "Next without the counter name")
+        self.assertEqual(cvs.format_finding("github", path, "WARN", 7, "NextCounter",
+                                            "Next without the counter name"),
+                         "::warning file=src/M_Test.bas,line=7,"
+                         "title=vba-house-style/NextCounter::Next without the counter name")
 
     def test_github_format_file_level_finding_has_no_line(self) -> None:
         line = cvs.format_finding("github", Path("M_Test.bas"), "ERROR", 0,
-                                  "missing Option Explicit")
-        self.assertEqual(line, "::error file=M_Test.bas,title=vba-house-style::"
+                                  "OptionExplicit", "missing Option Explicit")
+        self.assertEqual(line, "::error file=M_Test.bas,title=vba-house-style/OptionExplicit::"
                                "missing Option Explicit")
 
     def test_github_format_escapes_message_and_properties(self) -> None:
-        line = cvs.format_finding("github", Path("a,b") / "c%.bas", "WARN", 2,
+        line = cvs.format_finding("github", Path("a,b") / "c%.bas", "WARN", 2, "Indent",
                                   "100% done: a, b\r\nnext")
         self.assertEqual(line, "::warning file=a%2Cb/c%25.bas,line=2,"
-                               "title=vba-house-style::100%25 done: a, b%0D%0Anext")
+                               "title=vba-house-style/Indent::100%25 done: a, b%0D%0Anext")
         self.assertEqual(cvs._escape_property("D:/x,y%"), "D%3A/x%2Cy%25")
 
     def test_github_format_uses_forward_slashes(self) -> None:
         path = Path("D:/repo/src/M_Test.bas")
-        line = cvs.format_finding("github", path, "WARN", 1, "x")
+        line = cvs.format_finding("github", path, "WARN", 1, "Indent", "x")
         self.assertIn("file=D%3A/repo/src/M_Test.bas,", line)
         self.assertNotIn("\\", line)
 
-    def test_text_format_is_unchanged(self) -> None:
+    def test_text_format_shows_the_rule(self) -> None:
         path = Path("src") / "M_Test.bas"
-        self.assertEqual(cvs.format_finding("text", path, "WARN", 4, "msg"),
-                         f"WARN  {path}:4: msg")
-        self.assertEqual(cvs.format_finding("text", path, "ERROR", 0, "msg"),
-                         f"ERROR {path}: msg")
+        self.assertEqual(cvs.format_finding("text", path, "WARN", 4, "Indent", "msg"),
+                         f"WARN  {path}:4: [Indent] msg")
+        self.assertEqual(cvs.format_finding("text", path, "ERROR", 0, "CrLf", "msg"),
+                         f"ERROR {path}: [CrLf] msg")
 
     def test_main_github_format_keeps_summary_and_exit_code(self) -> None:
         text = module("M_Test", []).replace("Option Explicit", "")
@@ -1219,7 +1222,7 @@ class CheckerTest(unittest.TestCase):
         code, lines = self.run_main("--format", "github", str(path))
         self.assertEqual(code, 1)
         self.assertIn(f"::error file={path.as_posix().replace(':', '%3A')},"
-                      "title=vba-house-style::missing Option Explicit", lines)
+                      "title=vba-house-style/OptionExplicit::missing Option Explicit", lines)
         self.assertEqual(lines[-1], "1 error(s)")
         text_code, text_lines = self.run_main(str(path))
         self.assertEqual(text_code, code)
@@ -1234,6 +1237,149 @@ class CheckerTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
             cvs.main(["--format", "json", "x.bas"])
         self.assertEqual(cm.exception.code, 2)
+
+    # Rule IDs and suppression.
+    def rules_of(self, text: str, ignore: frozenset[str] = frozenset()) -> list[str]:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(text.encode("latin-1"))
+        return [rule for _, _, rule, _ in cvs.check(path, 120, ignore)]
+
+    def statement_module(self, *code: str) -> str:
+        proc = procedure("Public Sub M_Test_A()", cvs.FIELDS)
+        return module("M_Test", proc[:-2] + ["        " + c for c in code] + proc[-2:])
+
+    def test_rules_are_registered_once_and_all_used(self) -> None:
+        source = (SKILL / "scripts" / "check_vba_style.py").read_text()
+        at = source.index("RULES: dict")
+        block = source[at:source.index("\n}\n", at)]
+        keys = re.findall(r'^\s*"(\w+)":', block, re.M)
+        self.assertEqual(len(keys), len(set(keys)), "duplicated rule ID")
+        self.assertEqual(sorted(keys), sorted(cvs.RULES))
+        rest = source.replace(block, "")
+        unused = [k for k in keys if f'"{k}"' not in rest]
+        self.assertEqual(unused, [], "rule never emitted")
+        self.assertTrue(all(re.fullmatch(r"(?:[A-Z][a-z]*)+", k) for k in keys), keys)
+
+    def test_skill_lists_every_rule(self) -> None:
+        skill = (SKILL / "SKILL.md").read_text()
+        listed = re.findall(r"^\| `(\w+)` \| (ERROR|WARN) \|", skill, re.M)
+        self.assertEqual(sorted(listed), sorted((k, v[0]) for k, v in cvs.RULES.items()))
+
+    def test_unregistered_rule_is_refused(self) -> None:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(module("M_Test", []).encode("latin-1"))
+        for finding in (("WARN", 1, "noSuchRule", "x"), ("WARN", 1, "Tab", "x")):
+            with self.subTest(finding=finding), self.assertRaises(KeyError), \
+                    mock.patch.object(cvs, "statement_findings", return_value=[finding]):
+                cvs.check(path, 120)
+
+    def test_findings_carry_their_rule(self) -> None:
+        rules = self.rules_of(self.statement_module("Next", 'If A = "" Then B = 1'))
+        self.assertIn("NextCounter", rules)
+        self.assertIn("NullString", rules)
+        text = module("M_Test", []).replace("Option Explicit", "")
+        self.assertIn("OptionExplicit", self.rules_of(text))
+
+    def test_ignore_drops_only_the_named_warn_rules(self) -> None:
+        text = self.statement_module("Next", 'If A = "" Then B = 1')
+        rules = self.rules_of(text, frozenset({"NextCounter"}))
+        self.assertNotIn("NextCounter", rules)
+        self.assertIn("NullString", rules)
+
+    def test_ignore_never_drops_an_error(self) -> None:
+        text = module("M_Test", []).replace("Option Explicit", "")
+        self.assertIn("OptionExplicit", self.rules_of(text, frozenset({"OptionExplicit"})))
+
+    def test_main_ignore_one_and_several_rules(self) -> None:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(self.statement_module("Next", "A = 1: B = 2",
+                                               'If A = "" Then B = 1').encode("latin-1"))
+        _, lines = self.run_main(str(path))
+        self.assertTrue(any("[NextCounter]" in ln for ln in lines), lines)
+        _, lines = self.run_main("--ignore", "NextCounter", str(path))
+        self.assertFalse(any("[NextCounter]" in ln for ln in lines), lines)
+        self.assertTrue(any("[Separator]" in ln for ln in lines), lines)
+        code, lines = self.run_main("--ignore", "NextCounter, Separator",
+                                    "--ignore", "NullString", str(path))
+        self.assertEqual((code, lines), (0, ["0 error(s)"]))
+
+    def test_main_ignore_rejects_unknown_and_error_rules(self) -> None:
+        for rule in ("nextcounter", "noSuchRule", "Tab", "OptionExplicit"):
+            with self.subTest(rule=rule), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as cm:
+                cvs.main(["--ignore", rule, "x.bas"])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertIn(rule, err.getvalue())
+
+    def test_exit_code_depends_only_on_errors(self) -> None:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(self.statement_module("Next").encode("latin-1"))
+        self.assertEqual(self.run_main(str(path))[0], 0)
+        text = self.statement_module("Next").replace("Option Explicit", "")
+        path.write_bytes(text.encode("latin-1"))
+        self.assertEqual(self.run_main("--ignore", "NextCounter", str(path))[0], 1)
+
+    def test_directive_drops_the_named_rule_on_its_line(self) -> None:
+        for line in ("Next ' style-ignore: NextCounter",
+                     "Next 'Loop end; style-ignore: NextCounter",
+                     "Next ' style-ignore: NullString, NextCounter"):
+            with self.subTest(line=line):
+                rules = self.rules_of(self.statement_module(line, "Next"))
+                self.assertEqual(rules.count("NextCounter"), 1, rules)
+
+    def test_directive_with_another_rule_keeps_the_finding(self) -> None:
+        for line in ("Next ' style-ignore: Separator", "Next ' style-ignore: nextcounter",
+                     "Next ' style-ignore NextCounter", "Next ' style-ignore: NextCounter now"):
+            with self.subTest(line=line):
+                self.assertIn("NextCounter", self.rules_of(self.statement_module(line)))
+
+    def test_directive_never_drops_an_error(self) -> None:
+        rules = self.rules_of(self.statement_module("A = 1\t' style-ignore: Tab"))
+        self.assertIn("Tab", rules)
+
+    def test_directive_only_on_code_lines(self) -> None:
+        lines = ["        Next ' style-ignore: NextCounter",
+                 "    'Count once style-ignore: Indent",
+                 "' style-ignore: Indent"]
+        self.assertEqual(cvs.directive_rules(lines, 1), {"NextCounter"})
+        self.assertEqual(cvs.directive_rules(lines, 2), set())
+        self.assertEqual(cvs.directive_rules(lines, 3), set())
+        self.assertEqual(cvs.directive_rules(lines, 0), set())
+        self.assertEqual(cvs.directive_rules(lines, 4), set())
+
+    def test_directive_on_the_last_line_of_a_continued_statement(self) -> None:
+        lines = ["Public Sub M_Test_A(ByVal First As Long, _",
+                 "    Second As Long) ' style-ignore: ParamByVal"]
+        self.assertEqual(cvs.directive_rules(lines, 1), {"ParamByVal"})
+        self.assertEqual(cvs.directive_rules(lines, 2), {"ParamByVal"})
+        proc = procedure("Public Sub M_Test_A(ByVal First As Long, _", cvs.FIELDS)
+        text = module("M_Test", [proc[0], "    Second As Long)"] + proc[1:])
+        self.assertIn("ParamByVal", self.rules_of(text))
+        text = module("M_Test", [proc[0], "    Second As Long) ' style-ignore: ParamByVal"]
+                      + proc[1:])
+        self.assertNotIn("ParamByVal", self.rules_of(text))
+
+    def test_directive_on_a_declaration_keeps_the_group_aligned(self) -> None:
+        findings = self.declarations(
+            "    Private Const MAX_ITEMS  As Long = 1     'First",
+            "    Private Const badName    As Long = 2 ' style-ignore: ConstCase",
+            "    Private Const otherName  As Long = 3     'Third style-ignore: ConstCase")
+        self.assertNoFinding(findings, "not aligned")
+        self.assertNoFinding(findings, "UPPER_SNAKE_CASE")
+        findings = self.declarations(
+            "    Private Const MAX_ITEMS  As Long = 1     'First",
+            "    Private Const badName    As Long = 2 'Second style-ignore: ConstCase")
+        self.assertFinding(findings, "trailing comment is not aligned")
+
+    def test_directive_does_not_count_toward_line_length(self) -> None:
+        code = "        Total = " + "x" * 90
+        rules = self.rules_of(module("M_Test", [code + " ' style-ignore: NextCounter"]))
+        self.assertNotIn("LineLength", rules)
+        rules = self.rules_of(module("M_Test", [code + " 'Sum" + " " * 30
+                                                + "style-ignore: NextCounter"]))
+        self.assertNotIn("LineLength", rules)
+        rules = self.rules_of(module("M_Test", [code + " 'Sum of the totals " + "y" * 20]))
+        self.assertIn("LineLength", rules)
 
 
 if __name__ == "__main__":

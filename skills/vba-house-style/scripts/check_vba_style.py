@@ -3,7 +3,7 @@
 
 Usage:
     python check_vba_style.py [--fix] [--max-line N] [--format {text,github}]
-                              PATH [PATH ...]
+                              [--ignore RULE[,RULE...]] PATH [PATH ...]
 
 PATH may be a .bas/.cls/.frm file or a folder (searched recursively).
 
@@ -14,7 +14,10 @@ The .frm designer block (VERSION ... up to the first Attribute line) is
 never touched. Bytes are round-tripped as latin-1, so the Windows code page
 of the export is preserved. --format github prints each finding as a GitHub
 Actions annotation (::error / ::warning) instead of a plain line; the exit
-code is the same in both formats. Standard library only.
+code is the same in both formats. Every finding names its rule (RULES).
+--ignore RULE[,RULE] drops WARN findings of those rules, and a trailing
+comment ending in "style-ignore: RULE[, RULE]" drops them on that code line;
+ERROR findings are never dropped. Standard library only.
 """
 from __future__ import annotations
 
@@ -114,6 +117,66 @@ THEN_END_RE = re.compile(r"\bThen$", re.I)
 SEPARATOR_RE = re.compile(r":(?!=)")
 CC_IF_RE = re.compile(r"#\s*If\b", re.I)
 CC_END_IF_RE = re.compile(r"#\s*End\s*If\b", re.I)
+# A style-ignore directive ends the trailing comment of a code line and names
+# the WARN rules to drop on that line: ' style-ignore: LocalName, Align
+DIRECTIVE_RE = re.compile(r"\bstyle-ignore:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)\s*$")
+DIRECTIVE_ONLY_RE = re.compile(r"'\s*style-ignore:[\w\s,]*$")
+
+# Every finding names one rule. ERROR rules cannot be suppressed.
+RULES: dict[str, tuple[str, str]] = {
+    # File (ERROR)
+    "CrLf": ("ERROR", "line endings are not all CRLF"),
+    "FinalCrLf": ("ERROR", "file does not end with CRLF"),
+    "VbName": ("ERROR", "VB_Name does not match the file name"),
+    "OptionExplicit": ("ERROR", "missing Option Explicit"),
+    "Tab": ("ERROR", "tab character"),
+    "TrailingSpace": ("ERROR", "trailing whitespace"),
+    "BannerWidth": ("ERROR", "banner line not 79 characters"),
+    # Headers and titles
+    "LineLength": ("WARN", "line longer than --max-line"),
+    "ComponentHeader": ("WARN", "no ' MODULE: / ' CLASS: component header"),
+    "HeaderMissing": ("WARN", "header fields missing"),
+    "HeaderOrder": ("WARN", "header fields out of order"),
+    "HeaderExtra": ("WARN", "extra header section not before UPDATED"),
+    "FieldIndent": ("WARN", "header field text not at 3 spaces"),
+    "UpdatedDate": ("WARN", "UPDATED not a real YYYY-MM-DD date"),
+    "ReturnsSub": ("WARN", "RETURNS of a Sub not Nothing"),
+    "InputsComponent": ("WARN", "component INPUTS not None at module / class level"),
+    "InputsSignature": ("WARN", "procedure INPUTS not matching the signature"),
+    "TitleCase": ("WARN", "procedure title not UPPERCASE"),
+    "TitleCenter": ("WARN", "procedure title not centered"),
+    # Section labels and blank lines
+    "LabelIndent": ("WARN", "section label not one space after the apostrophe"),
+    "LabelCase": ("WARN", "section label not UPPERCASE"),
+    "LabelBanner": ("WARN", "section label without its opening or closing banner line"),
+    "BlankProcedures": ("WARN", "blank lines after the previous End not 1"),
+    "BlankSection": ("WARN", "blank lines around a section banner"),
+    "BlankSignature": ("WARN", "blank lines after the signature"),
+    "BlankEnd": ("WARN", "blank lines before End not 1"),
+    "BlankGroup": ("WARN", "blank lines around a group banner block"),
+    # Procedure body
+    "SectionOrder": ("WARN", "body sections out of order"),
+    "ProcName": ("WARN", "DECLARE not starting with the right Const PROC_NAME"),
+    "DeclareMissing": ("WARN", "no DECLARE section for local variables or error handler"),
+    "OnErrorInit": ("WARN", "first On Error GoTo outside INITIALIZE"),
+    "ErrorLabel": ("WARN", "error label not found or not at column 0"),
+    "ExitProcedure": ("WARN", "no Exit in EXIT PROCEDURE before the error label"),
+    "Indent": ("WARN", "statement or intent comment out of indentation"),
+    # Declarations and statements
+    "Align": ("WARN", "As or trailing comment not aligned in a declaration group"),
+    "ConstCase": ("WARN", "module-level constant not UPPER_SNAKE_CASE"),
+    "LocalName": ("WARN", "local variable with a Hungarian prefix or not PascalCase"),
+    "CaseElse": ("WARN", "Select Case without Case Else"),
+    "NextCounter": ("WARN", "Next without the counter name"),
+    "Separator": ("WARN", "statement separator ':'"),
+    "CompareMode": ("WARN", "InStr / StrComp without a compare mode"),
+    "NullString": ("WARN", '"" instead of vbNullString'),
+    "ParamByVal": ("WARN", "parameter without ByVal or ByRef"),
+    "ParamType": ("WARN", "parameter without As type"),
+    "ReturnType": ("WARN", "Function or Property Get without As type"),
+    "Scope": ("WARN", "procedure without Public, Private or Friend"),
+}
+Finding = tuple[str, int, str, str]        # level, line number (0 = file), rule, message
 
 
 def code_start(lines: list[str]) -> int:
@@ -201,10 +264,16 @@ def code_view(tokens: list[Token]) -> str:
 
 
 def code_length(line: str) -> int:
-    """Length of a line without string-literal contents and, for a
-    declaration, without its trailing comment (tables and long literals are
-    exempt from the line limit; the code around them is not)."""
+    """Length of a line without string-literal contents, without a
+    style-ignore directive at the end of a code line and, for a declaration,
+    without its trailing comment (tables and long literals are exempt from
+    the line limit; the code around them is not)."""
     tokens = tokenize(line)
+    if tokens and tokens[-1][0] == COMMENT and "".join(t for _, t in tokens[:-1]).strip():
+        m = DIRECTIVE_RE.search(tokens[-1][1])
+        if m:
+            rest = tokens[-1][1][:m.start()].rstrip()
+            tokens = tokens[:-1] + ([(COMMENT, rest)] if rest.strip("' ") else [])
     bare = "".join('""' if kind == STRING else text for kind, text in tokens)
     if DECL_RE.match(bare) and any(kind == COMMENT for kind, _ in tokens):
         bare = "".join('""' if kind == STRING else text for kind, text in tokens
@@ -212,22 +281,22 @@ def code_length(line: str) -> int:
     return len(bare)
 
 
-def field_problems(labels: list[str], required: list[str]) -> list[str]:
+def field_problems(labels: list[str], required: list[str]) -> list[tuple[str, str]]:
     """Missing fields, standard fields out of order, and extra sections that
-    are not between the standard fields and UPDATED."""
-    problems = []
+    are not between the standard fields and UPDATED, as (rule, message)."""
+    problems: list[tuple[str, str]] = []
     seen = [f for f in labels if f in FIELDS]
     missing = [f for f in required if f not in seen]
     if missing:
-        problems.append("header missing " + ", ".join(missing))
+        problems.append(("HeaderMissing", "header missing " + ", ".join(missing)))
     if seen != sorted(seen, key=FIELDS.index):
-        problems.append("header fields out of order")
+        problems.append(("HeaderOrder", "header fields out of order"))
     for n, label in enumerate(labels):
         if label in FIELDS:
             continue
         before = [f for f in labels[n + 1:] if f in FIELDS and f != "UPDATED"]
         if before:
-            problems.append(f"extra section {label} must follow {before[-1]}")
+            problems.append(("HeaderExtra", f"extra section {label} must follow {before[-1]}"))
             break
     return problems
 
@@ -278,27 +347,27 @@ def param_names(code: str, m: re.Match[str]) -> list[str] | None:
 
 def field_value_problems(lines: list[str], first: int, last: int,
                          params: list[str] | None, kind: str,
-                         component: str | None = None) -> list[tuple[int, str]]:
+                         component: str | None = None) -> list[tuple[int, str, str]]:
     """Header field values (SKILL.md section 4): field text at 3 spaces, a
     valid UPDATED date, a Sub that RETURNS Nothing, INPUTS that match the
     signature (procedures) or say None at module / class level (components).
     params is None when the signature could not be read; kind is the
     procedure kind in lower case. Fields that are absent are not checked."""
-    out: list[tuple[int, str]] = []
+    out: list[tuple[int, str, str]] = []
     fields = header_fields(lines, first, last)
     for label, (at, text) in fields.items():
         if text and not FIELD_TEXT_RE.match(text[0][1]):
-            out.append((text[0][0] + 1, f"{label} text not at 3 spaces"))
+            out.append((text[0][0] + 1, "FieldIndent", f"{label} text not at 3 spaces"))
     if "UPDATED" in fields:
         at, text = fields["UPDATED"]
         value = text[0][1][1:].strip() if text else ""
         if not valid_date(value):
-            out.append(((text[0][0] if text else at) + 1,
+            out.append(((text[0][0] if text else at) + 1, "UpdatedDate",
                         f"UPDATED {value or '(empty)'} is not a YYYY-MM-DD date"))
     if kind == "sub" and fields.get("RETURNS", (0, []))[1]:
         at, text = fields["RETURNS"]
         if not re.match(r"Nothing\b", text[0][1][1:].strip()):
-            out.append((text[0][0] + 1, "RETURNS of a Sub is not Nothing"))
+            out.append((text[0][0] + 1, "ReturnsSub", "RETURNS of a Sub is not Nothing"))
     if "INPUTS" not in fields or not fields["INPUTS"][1]:
         return out
     at, text = fields["INPUTS"]
@@ -306,14 +375,14 @@ def field_value_problems(lines: list[str], first: int, last: int,
     if component is not None:
         want = f"None at {component} level"
         if first_text.rstrip(".") != want:
-            out.append((text[0][0] + 1, f"component INPUTS is not '{want}'"))
+            out.append((text[0][0] + 1, "InputsComponent", f"component INPUTS is not '{want}'"))
         return out
     if params is None:
         return out
     if re.match(r"None\b", first_text):
         if params:
-            out.append((text[0][0] + 1, f"INPUTS is None but the signature "
-                        f"declares {', '.join(params)}"))
+            out.append((text[0][0] + 1, "InputsSignature",
+                        f"INPUTS is None but the signature declares {', '.join(params)}"))
         return out
     named = [line for _, line in text if FIELD_TEXT_RE.match(line)]
     if not all(re.fullmatch(r"'   [A-Za-z]\w*", line) for line in named):
@@ -323,9 +392,10 @@ def field_value_problems(lines: list[str], first: int, last: int,
     missing = [p for p in params if p.lower() not in {n.lower() for n in listed}]
     extra = [n for n in listed if n.lower() not in lower]
     if missing:
-        out.append((at + 1, f"INPUTS does not list {', '.join(missing)}"))
+        out.append((at + 1, "InputsSignature", f"INPUTS does not list {', '.join(missing)}"))
     if extra:
-        out.append((at + 1, f"INPUTS lists {', '.join(extra)}, not in the signature"))
+        out.append((at + 1, "InputsSignature",
+                    f"INPUTS lists {', '.join(extra)}, not in the signature"))
     return out
 
 
@@ -365,7 +435,7 @@ def blanks_above(lines: list[str], n: int) -> tuple[int, int]:
 
 
 def section_spacing_problems(lines: list[str], first: int,
-                             last: int) -> list[tuple[int, str]]:
+                             last: int) -> list[tuple[int, str, str]]:
     """Section banners in lines[first:last] without exactly one blank line
     above the opening banner line, or with a blank line right below the
     closing one (SKILL.md section 2). One finding per kind, with the count
@@ -383,7 +453,7 @@ def section_spacing_problems(lines: list[str], first: int,
     for found in bad.values():
         line_no, msg = found[0]
         more = f"; {len(found) - 1} more" if len(found) > 1 else ""
-        out.append((line_no, msg + more))
+        out.append((line_no, "BlankSection", msg + more))
     return sorted(out)
 
 
@@ -410,11 +480,11 @@ def group_banner_blocks(lines: list[str], first: int, last: int,
 
 
 def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
-                  last: int, proc_name: str, kind: str) -> list[tuple[int, str]]:
+                  last: int, proc_name: str, kind: str) -> list[tuple[int, str, str]]:
     """Layout problems of one procedure body (SKILL.md section 6), as
-    (line number, message). stmts holds the (line index, code) of each
+    (line number, rule, message). stmts holds the (line index, code) of each
     statement in lines[first:last]."""
-    problems: list[tuple[int, str]] = []
+    problems: list[tuple[int, str, str]] = []
     sections = body_sections(lines, first, last)
 
     def section_at(idx: int) -> str | None:
@@ -430,7 +500,8 @@ def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     for title, at in sections:
         rank = SECTION_RANK.get(title, TASK_RANK)
         if rank < prev_rank:
-            problems.append((at + 1, f"section {title} is out of order (after {prev})"))
+            problems.append((at + 1, "SectionOrder",
+                             f"section {title} is out of order (after {prev})"))
             break
         prev, prev_rank = title, rank
 
@@ -441,7 +512,8 @@ def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     if declare is not None:
         idx, code = next(((i, c) for i, c in stmts if i > declare), (declare, ""))
         if section_at(idx) != "DECLARE" or not PROC_NAME_RE.match(code):
-            problems.append((idx + 1, "DECLARE does not start with Const PROC_NAME As String"))
+            problems.append((idx + 1, "ProcName",
+                             "DECLARE does not start with Const PROC_NAME As String"))
         else:
             n = idx
             while lines[n].rstrip().endswith(" _") and n + 1 < last:
@@ -449,30 +521,34 @@ def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
             value = next((t[1:-1] for line in lines[idx:n + 1]
                           for k, t in tokenize(line) if k == STRING), proc_name)
             if value.lower() != proc_name.lower():
-                problems.append((idx + 1, f'PROC_NAME is "{value}", expected "{proc_name}"'))
+                problems.append((idx + 1, "ProcName",
+                                 f'PROC_NAME is "{value}", expected "{proc_name}"'))
     else:
         need = next((i for i, c in stmts if LOCAL_DIM_RE.match(c)), None)
         if need is None and handlers:
             need = handlers[0][0]
         if need is not None:
-            problems.append((need + 1, "no DECLARE section for local variables or error handler"))
+            problems.append((need + 1, "DeclareMissing",
+                             "no DECLARE section for local variables or error handler"))
 
     # On Error GoTo <label> in INITIALIZE; the label at column 0; the clean
     # exit in EXIT PROCEDURE before the label.
     if handlers:
         idx, label = handlers[0]
         if section_at(idx) != "INITIALIZE":
-            problems.append((idx + 1, f"On Error GoTo {label} is not in INITIALIZE"))
+            problems.append((idx + 1, "OnErrorInit",
+                             f"On Error GoTo {label} is not in INITIALIZE"))
         label_at = next((i for i, c in stmts if (m := LABEL_AT_RE.match(c))
                          and m.group(2).lower() == label.lower()), None)
         if label_at is None:
-            problems.append((idx + 1, f"label {label}: not found"))
+            problems.append((idx + 1, "ErrorLabel", f"label {label}: not found"))
         else:
             if lines[label_at][:1].isspace():
-                problems.append((label_at + 1, f"label {label}: is not at column 0"))
+                problems.append((label_at + 1, "ErrorLabel",
+                                 f"label {label}: is not at column 0"))
             if not any(EXIT_PROC_RE.match(c) and section_at(i) == "EXIT PROCEDURE"
                        for i, c in stmts if i < label_at):
-                problems.append((label_at + 1,
+                problems.append((label_at + 1, "ExitProcedure",
                                  f"no Exit {kind} in EXIT PROCEDURE before {label}:"))
     return problems
 
@@ -524,7 +600,7 @@ def block_step(code: str, stack: list[str]) -> int | None:
     return depth
 
 
-def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str]]:
+def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """Statements and intent comments out of indentation in the body
     sections of lines[first:last], except DECLARE (SKILL.md section 6), as
     (line number, message). A statement sits at 8 spaces plus 4 per open
@@ -579,11 +655,11 @@ def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
         n = stop + 1
     if stack:
         return []
-    out: list[tuple[int, str]] = []
+    out: list[tuple[int, str, str]] = []
     for (section, kind), found in bad.items():
         line_no, got, want = found[0]
         more = f"; {len(found) - 1} more in {section}" if len(found) > 1 else ""
-        out.append((line_no, f"{kind} indented {got} spaces, expected {want}{more}"))
+        out.append((line_no, "Indent", f"{kind} indented {got} spaces, expected {want}{more}"))
     return sorted(out)
 
 
@@ -600,18 +676,23 @@ def fix(raw: bytes) -> bytes:
     return ("\r\n".join(lines) + "\r\n").encode("latin-1")
 
 
-def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
-    out: list[tuple[str, int, str]] = []
+def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> list[Finding]:
+    """Findings of one file as (level, line number or 0, rule, message).
+    WARN findings whose rule is in ignore, or whose line ends with a
+    style-ignore directive naming the rule, are dropped."""
+    out: list[Finding] = []
     raw = path.read_bytes()
     text = raw.decode("latin-1")
 
-    def add(level: str, line_no: int, msg: str) -> None:
-        out.append((level, line_no, msg))
+    def add(level: str, line_no: int, rule: str, msg: str) -> None:
+        if RULES.get(rule, ("",))[0] != level:
+            raise KeyError(f"rule {rule!r} is not a {level} rule")
+        out.append((level, line_no, rule, msg))
 
     if text.count("\n") != text.count("\r\n") or "\r" in text.replace("\r\n", ""):
-        add("ERROR", 0, "line endings are not all CRLF")
+        add("ERROR", 0, "CrLf", "line endings are not all CRLF")
     if text and not text.endswith("\r\n"):
-        add("ERROR", 0, "file does not end with CRLF")
+        add("ERROR", 0, "FinalCrLf", "file does not end with CRLF")
 
     lines = text.replace("\r\n", "\n").split("\n")
     if lines and lines[-1] == "":
@@ -620,26 +701,26 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
 
     names = re.findall(r'^Attribute VB_Name = "([^"]+)"', text, re.M)
     if names and names[0] != path.stem:
-        add("ERROR", 0, f'VB_Name "{names[0]}" does not match file name')
+        add("ERROR", 0, "VbName", f'VB_Name "{names[0]}" does not match file name')
     if not re.search(r"^[ \t]*Option Explicit\b", text, re.M | re.I):
-        add("ERROR", 0, "missing Option Explicit")
+        add("ERROR", 0, "OptionExplicit", "missing Option Explicit")
 
     for n, line in enumerate(lines[start:], start + 1):
         if "\t" in line:
-            add("ERROR", n, "tab character")
+            add("ERROR", n, "Tab", "tab character")
         if line != line.rstrip(" \t"):
-            add("ERROR", n, "trailing whitespace")
+            add("ERROR", n, "TrailingSpace", "trailing whitespace")
         if BANNER_RE.match(line) and len(line.rstrip()) != 79:
-            add("ERROR", n, f"banner is {len(line.rstrip())} chars, expected 79")
+            add("ERROR", n, "BannerWidth", f"banner is {len(line.rstrip())} chars, expected 79")
         if max_line and len(line) > max_line and code_length(line) > max_line:
-            add("WARN", n, f"line is {len(line)} chars (> {max_line})")
+            add("WARN", n, "LineLength", f"line is {len(line)} chars (> {max_line})")
 
     # Component header fields (first header after Option Explicit).
     header_end = start
     top = next((n for n in range(start, min(start + 200, len(lines)))
                 if re.match(r"' (MODULE|CLASS):", lines[n])), None)
     if top is None:
-        add("WARN", 0, "no ' MODULE: / ' CLASS: component header")
+        add("WARN", 0, "ComponentHeader", "no ' MODULE: / ' CLASS: component header")
     else:
         n = top + 1
         while n < len(lines) and lines[n].startswith("'") \
@@ -648,12 +729,13 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
             n += 1
         header_end = n
         labels = [ln[2:].strip() for ln in lines[top:n] if LABEL_RE.fullmatch(ln)]
-        for msg in field_problems(labels, FIELDS):
-            add("WARN", top + 1, f"component {msg}")
+        for rule, msg in field_problems(labels, FIELDS):
+            add("WARN", top + 1, rule, f"component {msg}")
         level = "class" if lines[top].startswith("' CLASS:") else "module"
-        for line_no, msg in field_value_problems(lines, top, header_end, [], "",
-                                                 component=level):
-            add("WARN", line_no, msg if msg.startswith("component") else f"component {msg}")
+        for line_no, rule, msg in field_value_problems(lines, top, header_end, [], "",
+                                                       component=level):
+            add("WARN", line_no, rule,
+                msg if msg.startswith("component") else f"component {msg}")
 
     # Procedures: header fields in order, spacing between procedures, body
     # sections.
@@ -661,13 +743,13 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
     first_proc = next((n for n in range(start, len(lines))
                        if PROC_RE.match(lines[n]) and not lines[n].lstrip().startswith("'")),
                       len(lines))
-    for line_no, msg in alignment_problems(lines, start, first_proc):
-        add("WARN", line_no, msg)
+    for line_no, rule, msg in alignment_problems(lines, start, first_proc):
+        add("WARN", line_no, rule, msg)
     if top is not None:
-        for line_no, msg in banner_problems(lines, header_end + 1, first_proc):
-            add("WARN", line_no, msg)
-        for line_no, msg in section_spacing_problems(lines, header_end + 1, first_proc):
-            add("WARN", line_no, msg)
+        for line_no, rule, msg in banner_problems(lines, header_end + 1, first_proc):
+            add("WARN", line_no, rule, msg)
+        for line_no, rule, msg in section_spacing_problems(lines, header_end + 1, first_proc):
+            add("WARN", line_no, rule, msg)
     statements = {n - 1: code for n, code in logical_lines(lines, start) if code.strip()}
     procs: list[tuple[int, int]] = []
     documented: set[int] = set()       # signature lines of procedures with a header
@@ -684,7 +766,8 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
             blanks += 1
             j -= 1
         if j >= start and END_RE.match(lines[j]) and blanks != 1:
-            add("WARN", sig_line, f"{name}: {blanks} blank lines after previous End, expected 1")
+            add("WARN", sig_line, "BlankProcedures",
+                f"{name}: {blanks} blank lines after previous End, expected 1")
         # Header block: from signature end to the first code line.
         k = i
         while k < len(lines) and lines[k].rstrip().endswith(" _"):
@@ -702,19 +785,19 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
         # A documentation header holds a banner line; a plain comment right
         # after the signature is not one.
         documented_header = any(BANNER_RE.match(ln) for ln in header)
-        for line_no, msg in title_problems(lines, header_at, h):
-            add("WARN", line_no, f"{name}: {msg}")
+        for line_no, rule, msg in title_problems(lines, header_at, h):
+            add("WARN", line_no, rule, f"{name}: {msg}")
         labels = [ln[2:].strip() for ln in header if LABEL_RE.fullmatch(ln)]
         body = sum(1 for ln in lines[h:end] if ln.strip() and not ln.lstrip().startswith("'"))
         compact = lines[i].lstrip().lower().startswith("private ") and body <= COMPACT_MAX
-        for msg in field_problems(labels, COMPACT_FIELDS if compact else FIELDS):
-            add("WARN", sig_line, f"{name}: {msg}")
+        for rule, msg in field_problems(labels, COMPACT_FIELDS if compact else FIELDS):
+            add("WARN", sig_line, rule, f"{name}: {msg}")
         sig_code = statements.get(i, "")
         sig_m = PROC_RE.match(sig_code)
         params = param_names(sig_code, sig_m) if sig_m else None
-        for line_no, msg in field_value_problems(lines, header_at, h, params,
-                                                 m.group(1).split()[0].lower()):
-            add("WARN", line_no, f"{name}: {msg}")
+        for line_no, rule, msg in field_value_problems(lines, header_at, h, params,
+                                                       m.group(1).split()[0].lower()):
+            add("WARN", line_no, rule, f"{name}: {msg}")
         # Sections start after the banner that closes the header, so the
         # procedure title is never read as a section.
         # Without UPDATED the header block ends where its comment lines do.
@@ -724,35 +807,36 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
         if updated is not None:
             first = next((n + 1 for n in range(updated, end) if BANNER_RE.match(lines[n])), first)
             banners_from = first
-        for line_no, msg in banner_problems(lines, banners_from, end):
-            add("WARN", line_no, f"{name}: {msg}")
+        for line_no, rule, msg in banner_problems(lines, banners_from, end):
+            add("WARN", line_no, rule, f"{name}: {msg}")
         if documented_header:
-            for line_no, msg in section_spacing_problems(lines, banners_from, end):
-                add("WARN", line_no, f"{name}: {msg}")
+            for line_no, rule, msg in section_spacing_problems(lines, banners_from, end):
+                add("WARN", line_no, rule, f"{name}: {msg}")
             # Blank lines around the header (SKILL.md section 6): one after a
             # one-line signature, none after a multi-line one, one before End.
             want = 0 if k > i else 1
             if header_at - k - 1 != want:
-                add("WARN", sig_line, f"{name}: {header_at - k - 1} blank lines after "
-                                      f"the signature, expected {want}")
+                add("WARN", sig_line, "BlankSignature",
+                    f"{name}: {header_at - k - 1} blank lines after "
+                    f"the signature, expected {want}")
             blanks, above = blanks_above(lines, end)
             if end < len(lines) and above >= h and blanks != 1:
-                add("WARN", end + 1, f"{name}: {blanks} blank lines before "
-                                     f"{lines[end].strip()}, expected 1")
-        for line_no, msg in indent_problems(lines, first, end):
-            add("WARN", line_no, f"{name}: {msg}")
+                add("WARN", end + 1, "BlankEnd", f"{name}: {blanks} blank lines before "
+                                                 f"{lines[end].strip()}, expected 1")
+        for line_no, rule, msg in indent_problems(lines, first, end):
+            add("WARN", line_no, rule, f"{name}: {msg}")
         if not compact and body > TRIVIAL_MAX:
             stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
             kind = m.group(1).split()[0].capitalize()
-            for line_no, msg in body_problems(lines, stmts, first, end,
-                                              f"{component}.{name}", kind):
-                add("WARN", line_no, f"{name}: {msg}")
+            for line_no, rule, msg in body_problems(lines, stmts, first, end,
+                                                    f"{component}.{name}", kind):
+                add("WARN", line_no, rule, f"{name}: {msg}")
             sections = body_sections(lines, first, end)
             for pos, (title, at) in enumerate(sections):
                 if title == "DECLARE":
                     stop = sections[pos + 1][1] if pos + 1 < len(sections) else end
-                    for line_no, msg in alignment_problems(lines, at, stop):
-                        add("WARN", line_no, f"{name}: {msg}")
+                    for line_no, rule, msg in alignment_problems(lines, at, stop):
+                        add("WARN", line_no, rule, f"{name}: {msg}")
         procs.append((i, end))
         if documented_header:
             documented.add(i)
@@ -764,20 +848,41 @@ def check(path: Path, max_line: int) -> list[tuple[str, int, str]]:
         blanks, above = blanks_above(lines, first_line)
         if above >= 0 and END_RE.match(lines[above]):
             if blanks != 1:
-                add("WARN", first_line + 1, f"group banner: {blanks} blank lines after "
-                                            "previous End, expected 1")
+                add("WARN", first_line + 1, "BlankGroup",
+                    f"group banner: {blanks} blank lines after previous End, expected 1")
         elif top is not None and above > header_end and blanks != 2:
-            add("WARN", first_line + 1, f"group banner: {blanks} blank lines after "
-                                        "the declarations, expected 2")
+            add("WARN", first_line + 1, "BlankGroup",
+                f"group banner: {blanks} blank lines after the declarations, expected 2")
         below = last_line + 1
         while below < len(lines) and lines[below].strip() == "":
             below += 1
         sig = PROC_RE.match(lines[below]) if below < len(lines) else None
         if sig and below in documented and below - last_line - 1 != 1:
-            add("WARN", below + 1, f"{sig.group(2)}: {below - last_line - 1} blank lines "
-                                   "after the group banner, expected 1")
-    out += statement_findings(lines, start)
-    return out
+            add("WARN", below + 1, "BlankGroup", f"{sig.group(2)}: {below - last_line - 1} "
+                                                 "blank lines after the group banner, expected 1")
+    for level, line_no, rule, msg in statement_findings(lines, start):
+        add(level, line_no, rule, msg)
+    return [f for f in out
+            if f[0] != "WARN" or not (f[2] in ignore or f[2] in directive_rules(lines, f[1]))]
+
+
+def directive_rules(lines: list[str], line_no: int) -> set[str]:
+    """Rules named by a style-ignore directive at the end of the trailing
+    comment of code line line_no (1-based). A statement continued with " _"
+    takes the directive from its last line, the only one that can hold a
+    comment. Empty on a comment-only line, on line 0 (file-level findings)
+    and when there is no directive."""
+    if not 0 < line_no <= len(lines):
+        return set()
+    n = line_no - 1
+    while code_view(tokenize(lines[n])).endswith(" _") and n + 1 < len(lines):
+        n += 1
+    tokens = tokenize(lines[n])
+    if not tokens or tokens[-1][0] != COMMENT \
+            or not "".join(t for k, t in tokens[:-1]).strip():
+        return set()
+    m = DIRECTIVE_RE.search(tokens[-1][1])
+    return {r.strip() for r in m.group(1).split(",")} if m else set()
 
 
 def logical_lines(lines: list[str], start: int) -> list[tuple[int, str]]:
@@ -844,9 +949,10 @@ def missing_compare(name: str, args: list[str]) -> bool:
     return False
 
 
-def signature_problems(code: str, m: re.Match[str]) -> list[str]:
-    """ByVal/ByRef and As problems of a procedure signature."""
-    problems: list[str] = []
+def signature_problems(code: str, m: re.Match[str]) -> list[tuple[str, str]]:
+    """ByVal/ByRef and As problems of a procedure signature, as (rule,
+    message)."""
+    problems: list[tuple[str, str]] = []
     open_at = code.find("(", m.end())
     if open_at < 0:
         return problems
@@ -864,13 +970,13 @@ def signature_problems(code: str, m: re.Match[str]) -> list[str]:
                       flags=re.I).split()[0:1]
         label = name[0] if name else param
         if not re.search(r"\b(ByVal|ByRef)\b", param, re.I):
-            problems.append(f"parameter {label} has no ByVal or ByRef")
+            problems.append(("ParamByVal", f"parameter {label} has no ByVal or ByRef"))
         if not re.search(r"\bAs\s+\w", param, re.I):
-            problems.append(f"parameter {label} has no As type")
+            problems.append(("ParamType", f"parameter {label} has no As type"))
     kind = m.group(1).lower()
     if (kind == "function" or kind == "property get") \
             and not re.match(r"\s+As\s+\w", code[after:], re.I):
-        problems.append("no As return type")
+        problems.append(("ReturnType", "no As return type"))
     return problems
 
 
@@ -891,12 +997,12 @@ def scoped_parts(statements: list[tuple[int, str]]):
             yield n, part, in_proc
 
 
-def block_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str]]:
+def block_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str, str]]:
     """Select Case blocks without Case Else, and local variables (Dim or
     Static inside a procedure) with a Hungarian prefix or a name that is not
-    PascalCase, as (line number, message). Module-level variables,
+    PascalCase, as (line number, rule, message). Module-level variables,
     constants and parameters are not local variables."""
-    out: list[tuple[int, str]] = []
+    out: list[tuple[int, str, str]] = []
     selects: list[list] = []        # [line number, has Case Else] per open block
     for n, part, in_proc in scoped_parts(statements):
         if SELECT_RE.match(part):
@@ -906,7 +1012,7 @@ def block_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str]]:
         elif END_SELECT_RE.match(part) and selects:
             line_no, has_else = selects.pop()
             if not has_else:
-                out.append((line_no, "Select Case without Case Else"))
+                out.append((line_no, "CaseElse", "Select Case without Case Else"))
         m = LOCAL_VAR_RE.match(part) if in_proc else None
         if m:
             for decl in split_args(m.group(1)):
@@ -916,34 +1022,34 @@ def block_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str]]:
                 name = name.group(1)
                 prefix = HUNGARIAN_RE.match(name)
                 if prefix:
-                    out.append((n, f"local variable {name} has a Hungarian prefix "
-                                   f"({prefix.group(1)})"))
+                    out.append((n, "LocalName", f"local variable {name} has a Hungarian prefix "
+                                               f"({prefix.group(1)})"))
                 elif not PASCAL_RE.match(name):
-                    out.append((n, f"local variable {name} is not PascalCase"))
+                    out.append((n, "LocalName", f"local variable {name} is not PascalCase"))
     return sorted(out)
 
 
-def const_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str]]:
+def const_findings(statements: list[tuple[int, str]]) -> list[tuple[int, str, str]]:
     """Module-level constants whose name is not UPPER_SNAKE_CASE, as (line
-    number, message). Constants inside a procedure are not checked."""
-    out: list[tuple[int, str]] = []
+    number, rule, message). Constants inside a procedure are not checked."""
+    out: list[tuple[int, str, str]] = []
     for n, part, in_proc in scoped_parts(statements):
         m = None if in_proc else CONST_STMT_RE.match(part)
         for decl in split_args(m.group(1)) if m else []:
             name = re.match(r"([A-Za-z]\w*)[%&^!#@$]?", decl)
             if name and not UPPER_SNAKE_RE.match(name.group(1)):
-                out.append((n, f"constant {name.group(1)} is not UPPER_SNAKE_CASE"))
+                out.append((n, "ConstCase", f"constant {name.group(1)} is not UPPER_SNAKE_CASE"))
     return out
 
 
-def banner_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str]]:
+def banner_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """Section banners in lines[first:last] that are not rule / label / rule
     with an UPPERCASE label one space after the apostrophe, as (line number,
-    message). A label line sits between two banner lines; a column-0 comment
+    rule, message). A label line sits between two banner lines; a column-0 comment
     with a banner on only one side is a broken block. Group banners (empty
     comment lines around a centered title) and intent comments (indented) are
     not section banners."""
-    out: list[tuple[int, str]] = []
+    out: list[tuple[int, str, str]] = []
     for n in range(first, last):
         line = lines[n]
         before = n > first and BANNER_RE.match(lines[n - 1]) is not None
@@ -954,18 +1060,18 @@ def banner_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
             text = line[1:].rstrip()
             label = text.strip()
             if not text.startswith(" ") or text.startswith("  "):
-                out.append((n + 1, f'section label "{label}" is not left-aligned '
-                                   "one space after the apostrophe"))
+                out.append((n + 1, "LabelIndent", f'section label "{label}" is not left-aligned '
+                                                  "one space after the apostrophe"))
             elif label != label.upper() or not re.search("[A-Z]", label):
-                out.append((n + 1, f'section label "{label}" is not UPPERCASE'))
+                out.append((n + 1, "LabelCase", f'section label "{label}" is not UPPERCASE'))
         elif (before or after) and LABEL_COL0_RE.match(line):
             side = "closing" if before else "opening"
-            out.append((n + 1, f'section label "{line[2:].strip()}" has no {side} '
-                               "banner line"))
+            out.append((n + 1, "LabelBanner", f'section label "{line[2:].strip()}" has no {side} '
+                                              "banner line"))
     return out
 
 
-def title_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str]]:
+def title_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """The procedure title banner in the header lines[first:last], if any: a
     banner, one title line and a banner. The title must be UPPERCASE and
     centered in the 78 columns after the apostrophe, with (78 - len(title))
@@ -979,18 +1085,19 @@ def title_problems(lines: list[str], first: int, last: int) -> list[tuple[int, s
     if not title:
         return []
     if title != title.upper() or not re.search("[A-Z]", title):
-        return [(banner + 2, f'procedure title "{title}" is not UPPERCASE')]
+        return [(banner + 2, "TitleCase", f'procedure title "{title}" is not UPPERCASE')]
     lead, want = len(text) - len(text.lstrip(" ")), max(0, (78 - len(title)) // 2)
     if lead != want:
-        return [(banner + 2, f'procedure title "{title}" is not centered '
-                             f"({lead} leading spaces, expected {want})")]
+        return [(banner + 2, "TitleCenter", f'procedure title "{title}" is not centered '
+                                            f"({lead} leading spaces, expected {want})")]
     return []
 
 
-def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str]]:
+def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """Declarations in lines[first:last] whose "As" or trailing comment is not
     in the column of the first declaration of their group, as (line number,
-    message). A group is a run of consecutive one-line declarations; a blank
+    rule, message). A trailing comment that is only a style-ignore directive
+    does not count. A group is a run of consecutive one-line declarations; a blank
     line, a comment line, a statement or a continued line ends it. One
     finding per group and kind."""
     groups: list[list[int]] = []
@@ -1006,14 +1113,15 @@ def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[in
         continued = wraps
     if run:
         groups.append(run)
-    out: list[tuple[int, str]] = []
+    out: list[tuple[int, str, str]] = []
     for run in groups:
         as_cols = [ALIGN_DECL_RE.match(lines[n]).start(1) for n in run]
         cmt_cols = {}
         for n in run:
             at = 0
             for kind, text in tokenize(lines[n]):
-                if kind == COMMENT and text.startswith("'"):
+                if kind == COMMENT and text.startswith("'") \
+                        and not DIRECTIVE_ONLY_RE.match(text):
                     cmt_cols[n] = at
                 at += len(text)
         for label, cols in (("As", dict(zip(run, as_cols))),
@@ -1023,25 +1131,26 @@ def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[in
             ref = cols[min(cols)]
             bad = next((n for n in sorted(cols) if cols[n] != ref), None)
             if bad is not None:
-                out.append((bad + 1, f"{label} is not aligned with its group "
-                                     f"(column {cols[bad] + 1}, expected {ref + 1})"))
+                out.append((bad + 1, "Align", f"{label} is not aligned with its group "
+                                              f"(column {cols[bad] + 1}, expected {ref + 1})"))
     return sorted(out)
 
 
-def statement_findings(lines: list[str], start: int) -> list[tuple[str, int, str]]:
+def statement_findings(lines: list[str], start: int) -> list[Finding]:
     """Statement-level conventions (SKILL.md section 7), as WARN findings."""
-    out: list[tuple[str, int, str]] = []
+    out: list[Finding] = []
     statements = logical_lines(lines, start)
     for n, code in statements:
         if not code.strip() or ATTRIBUTE_RE.match(code):
             continue
         # Next names its counter.
         if NEXT_RE.match(code):
-            out.append(("WARN", n, "Next without the counter name"))
+            out.append(("WARN", n, "NextCounter", "Next without the counter name"))
         # One statement per line: ":" outside labels, named arguments (:=) excluded.
         plain = code.replace(":=", "  ")
         if ":" in plain and not LABEL_LINE_RE.match(plain):
-            out.append(("WARN", n, "statement separator ':' (one statement per line)"))
+            out.append(("WARN", n, "Separator",
+                        "statement separator ':' (one statement per line)"))
         # Explicit compare mode in InStr / StrComp.
         for call in COMPARE_CALL_RE.finditer(code):
             parsed = call_args(code, call.end() - 1)
@@ -1049,19 +1158,19 @@ def statement_findings(lines: list[str], start: int) -> list[tuple[str, int, str
                 continue
             args, name = parsed[0], call.group(1)
             if missing_compare(name, args):
-                out.append(("WARN", n, f"{name} without an explicit compare mode"))
+                out.append(("WARN", n, "CompareMode", f"{name} without an explicit compare mode"))
         # vbNullString rather than "".
         if EMPTY_COMPARE_RE.search(code) and not re.match(r"\s*(?:\w+\s+)*Const\b", code, re.I):
-            out.append(("WARN", n, 'use vbNullString instead of ""'))
+            out.append(("WARN", n, "NullString", 'use vbNullString instead of ""'))
         # Signatures: ByVal/ByRef and As.
         m = PROC_RE.match(code)
         if m:
-            for problem in signature_problems(code, m):
-                out.append(("WARN", n, f"{m.group(2)}: {problem}"))
+            for rule, problem in signature_problems(code, m):
+                out.append(("WARN", n, rule, f"{m.group(2)}: {problem}"))
             if not VISIBILITY_RE.match(code):
-                out.append(("WARN", n, f"{m.group(2)}: no Public, Private or Friend"))
-    out += [("WARN", n, msg) for n, msg in block_findings(statements)]
-    out += [("WARN", n, msg) for n, msg in const_findings(statements)]
+                out.append(("WARN", n, "Scope", f"{m.group(2)}: no Public, Private or Friend"))
+    out += [("WARN", n, rule, msg) for n, rule, msg in block_findings(statements)]
+    out += [("WARN", n, rule, msg) for n, rule, msg in const_findings(statements)]
     return out
 
 
@@ -1087,17 +1196,18 @@ def _escape_property(text: str) -> str:
     return _escape_data(text).replace(":", "%3A").replace(",", "%2C")
 
 
-def format_finding(fmt: str, path: Path, level: str, line_no: int, msg: str) -> str:
+def format_finding(fmt: str, path: Path, level: str, line_no: int, rule: str,
+                   msg: str) -> str:
     """One output line for a finding, in the text or GitHub annotation format."""
     if fmt == "github":
         command = "error" if level == "ERROR" else "warning"
         props = [f"file={_escape_property(path.as_posix())}"]
         if line_no:
             props.append(f"line={line_no}")
-        props.append("title=vba-house-style")
+        props.append(f"title={_escape_property('vba-house-style/' + rule)}")
         return f"::{command} {','.join(props)}::{_escape_data(msg)}"
     where = f"{path}:{line_no}" if line_no else str(path)
-    return f"{level:5} {where}: {msg}"
+    return f"{level:5} {where}: [{rule}] {msg}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1107,7 +1217,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-line", type=int, default=120, help="warn above this length (0 = off)")
     ap.add_argument("--format", choices=("text", "github"), default="text",
                     help="output format: plain lines or GitHub Actions annotations")
+    ap.add_argument("--ignore", action="append", default=[], metavar="RULE[,RULE...]",
+                    help="drop WARN findings of these rules (repeatable)")
     args = ap.parse_args(argv)
+    ignore = {r.strip() for arg in args.ignore for r in arg.split(",") if r.strip()}
+    for rule in sorted(ignore):
+        if rule not in RULES:
+            ap.error(f"--ignore: unknown rule {rule!r}")
+        if RULES[rule][0] != "WARN":
+            ap.error(f"--ignore: {rule!r} is an ERROR rule and cannot be ignored")
 
     errors = 0
     for path in collect(args.paths):
@@ -1117,9 +1235,9 @@ def main(argv: list[str] | None = None) -> int:
             if fixed != raw:
                 path.write_bytes(fixed)
                 print(f"fixed: {path}")
-        for level, line_no, msg in check(path, args.max_line):
+        for level, line_no, rule, msg in check(path, args.max_line, frozenset(ignore)):
             errors += level == "ERROR"
-            print(format_finding(args.format, path, level, line_no, msg))
+            print(format_finding(args.format, path, level, line_no, rule, msg))
     print(f"{errors} error(s)")
     return 1 if errors else 0
 
