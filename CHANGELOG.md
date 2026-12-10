@@ -26,6 +26,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   `Err.Raise` whose source (second argument or `Source:=`, also on a
   continuation line) is missing or is not `PROC_NAME`. Both rules are in the
   `SKILL.md` table and can be suppressed with `--ignore` and `style-ignore:`.
+- Checker: WARN rule `ContinuationIndent` (#45). Inside a procedure, a
+  statement continued with ` _` must put every continuation line 4 spaces
+  right of its first line. One finding per statement, on the first wrong
+  line; `style-ignore:` goes on the last line of the statement. Arguments
+  aligned under an opening parenthesis are now reported (`--ignore
+  ContinuationIndent` keeps the old behaviour); continued comments,
+  module-level declarations and `#If` blocks are not checked.
 
 ## [1.7.0] - 2026-12-10
 
