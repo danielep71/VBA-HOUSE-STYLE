@@ -16,6 +16,16 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   fork, or a new referrer. Tests run its embedded scripts against fixtures;
   `docs/TRAFFIC.md` covers the App setup and key rotation; the README shows
   the clones, visitors and visits badges.
+- Checker: two WARN rules for the error handling pattern (#44).
+  `ErrorCapture` reports, in the `ERROR HANDLER` section, a first statement
+  after the error label that does not read `Err`, and a statement that does
+  not read `Err` before the last one that does (a cleanup call or
+  `On Error` there loses the error). A nested block counts as one statement,
+  by its opening line, so `Select Case Err.Number` is a capture.
+  `RaiseSource` reports, in a procedure that declares `PROC_NAME`, an
+  `Err.Raise` whose source (second argument or `Source:=`, also on a
+  continuation line) is missing or is not `PROC_NAME`. Both rules are in the
+  `SKILL.md` table and can be suppressed with `--ignore` and `style-ignore:`.
 
 ## [1.7.0] - 2026-12-10
 

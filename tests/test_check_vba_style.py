@@ -416,6 +416,149 @@ class CheckerTest(unittest.TestCase):
         findings = self.sections(DECLARE, INIT, task, HANDLER)
         self.assertFinding(findings, "no Exit Sub in EXIT PROCEDURE")
 
+    # Error handler: capture Err first, raise with PROC_NAME (#44).
+    def handler(self, *code: str, declare: tuple[str, list[str]] = DECLARE) -> list[str]:
+        return self.sections(declare, INIT, TASK, EXIT,
+                             ("ERROR HANDLER", ["ErrorHandler:"] + list(code)))
+
+    def test_handler_following_the_pattern_is_silent(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Capture the error description", "        ErrorDescription = Err.Description",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Close the workbook", "        Wb.Close SaveChanges:=False",
+            "    'Restore normal error handling", "        On Error GoTo 0",
+            "    'Raise a descriptive error",
+            '        Err.Raise ErrorNumber, PROC_NAME, "Run failed: " & ErrorDescription')
+        self.assertEqual(findings, [])
+
+    def test_call_before_the_capture_warns(self) -> None:
+        findings = self.handler(
+            "    'Close the workbook", "        CloseWorkbook Wb",
+            "    'Capture the error number", "        ErrorNumber = Err.Number")
+        self.assertFinding(findings, "first statement after ErrorHandler: does not read Err")
+
+    def test_cleanup_between_captures_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Capture the error description", "        ErrorDescription = Err.Description")
+        self.assertFinding(findings, "statement before the last Err capture")
+
+    def test_capture_in_a_nested_block_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error of an open workbook",
+            "        If Not Wb Is Nothing Then",
+            "            ErrorNumber = Err.Number",
+            "        End If")
+        self.assertFinding(findings, "first statement after ErrorHandler: does not read Err")
+
+    def test_read_inside_a_block_after_cleanup_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Log an open workbook", "        If Not Wb Is Nothing Then",
+            "            Debug.Print Err.Description", "        End If")
+        self.assertFinding(findings, "statement before the last Err capture")
+
+    def test_select_case_on_err_counts_as_capture(self) -> None:
+        findings = self.handler(
+            "    'Handle the error by number", "        Select Case Err.Number",
+            "            Case 9", "                Resume Next",
+            "            Case Else",
+            "                Err.Raise Err.Number, PROC_NAME, Err.Description",
+            "        End Select")
+        self.assertNoFinding(findings, "Err")
+
+    def test_label_with_a_statement_on_the_same_line(self) -> None:
+        findings = self.handler("    'Close the workbook", "        CloseWorkbook Wb")
+        self.assertFinding(findings, "does not read Err")
+        findings = self.sections(DECLARE, INIT, TASK, EXIT, (
+            "ERROR HANDLER", ["ErrorHandler: ErrorNumber = Err.Number",
+                              "    'Raise it again", "        Err.Raise ErrorNumber, PROC_NAME"]))
+        self.assertNoFinding(findings, "Err")
+
+    def test_raise_with_proc_name_is_silent(self) -> None:
+        self.assertNoFinding(self.handler(*HANDLER[1][1:]), "Err.Raise")
+
+    def test_raise_with_a_literal_source_warns(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is a string literal, expected PROC_NAME")
+
+    def test_raise_with_another_constant_warns(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, MODULE_NAME, "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is MODULE_NAME, expected PROC_NAME")
+
+    def test_raise_without_a_source_warns(self) -> None:
+        for call in ("Err.Raise Err.Number", 'Err.Raise Err.Number, , "Run failed"',
+                     'Err.Raise Number:=Err.Number, Description:="Run failed"'):
+            with self.subTest(call=call):
+                findings = self.handler("    'Raise it again", "        " + call)
+                self.assertFinding(findings, "Err.Raise has no source, expected PROC_NAME")
+
+    def test_raise_named_and_parenthesized_sources(self) -> None:
+        for call in ("Err.Raise Number:=Err.Number, Source:=PROC_NAME",
+                     "Call Err.Raise(Err.Number, PROC_NAME)",
+                     "VBA.Err.Raise (Err.Number), PROC_NAME",
+                     'Err.Raise Err.Number, PROC_NAME, Description:="Run failed"',
+                     'Call Err.Raise(Err.Number, PROC_NAME, Description:="Run failed")'):
+            with self.subTest(call=call):
+                self.assertNoFinding(self.handler("    'Raise it again", "        " + call),
+                                     "Err.Raise")
+        findings = self.handler("    'Raise it again", "        Call Err.Raise(Err.Number, SRC)")
+        self.assertFinding(findings, "Err.Raise source is SRC")
+        findings = self.handler("    'Raise it again",
+                                '        Err.Raise Err.Number, SRC, Description:="Run failed"')
+        self.assertFinding(findings, "Err.Raise source is SRC")
+
+    def test_continued_raise_reads_the_source(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                "        Err.Raise Err.Number, _",
+                                '            "M_Test.Run", "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is a string literal")
+        findings = self.handler("    'Raise a descriptive error",
+                                "        Err.Raise Err.Number, _",
+                                '            PROC_NAME, "Run failed"')
+        self.assertNoFinding(findings, "Err.Raise")
+
+    def test_raise_outside_the_handler_is_checked(self) -> None:
+        task = ("DO WORK", ["    'Reject a blank name", "        If Count = 0 Then",
+                            '            Err.Raise vbObjectError + 1, "M_Test", "Blank"',
+                            "        End If"])
+        findings = self.sections(DECLARE, INIT, task, EXIT, HANDLER)
+        self.assertFinding(findings, "Err.Raise source is a string literal")
+
+    def test_raise_without_proc_name_is_silent(self) -> None:
+        declare = ("DECLARE", ["    Dim Count                   As Long         'Counter"])
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"',
+                                declare=declare)
+        self.assertNoFinding(findings, "Err.Raise")
+
+    def test_handler_rules_can_be_suppressed(self) -> None:
+        path = self.dir / "M_Test.bas"
+        code = ["    'Close the workbook", "        CloseWorkbook Wb",
+                "    'Raise a descriptive error",
+                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"']
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        for name, lines in (DECLARE, INIT, TASK, EXIT,
+                            ("ERROR HANDLER", ["ErrorHandler:"] + code)):
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        path.write_bytes(module("M_Test", proc + ["End Sub"]).encode("latin-1"))
+        rules = {f[2] for f in cvs.check(path, 120)}
+        self.assertEqual(rules, {"ErrorCapture", "RaiseSource"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cvs.main([str(path)]), 0)      # WARN only
+        self.assertEqual(cvs.check(path, 120, frozenset({"ErrorCapture", "RaiseSource"})), [])
+        directive = path.read_bytes().replace(
+            b"CloseWorkbook Wb", b"CloseWorkbook Wb ' style-ignore: ErrorCapture").replace(
+            b'"Run failed"\r\n', b'"Run failed" \' style-ignore: RaiseSource\r\n')
+        path.write_bytes(directive)
+        self.assertEqual(cvs.check(path, 120), [])
+
     def test_body_findings_do_not_change_errors(self) -> None:
         findings = self.sections(TASK, INIT, HANDLER)
         self.assertTrue(findings)
