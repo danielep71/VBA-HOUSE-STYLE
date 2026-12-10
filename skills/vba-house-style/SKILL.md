@@ -43,7 +43,9 @@ ones.
    section 6: `DECLARE` starting with the right `PROC_NAME`, `On Error GoTo`
    in `INITIALIZE`, the error label at column 0, the section order, and the
    clean exit in `EXIT PROCEDURE` before the label. One-line procedures and
-   compact `Private` procedures are exempt.
+   compact `Private` procedures are exempt. In a GitHub Actions workflow add
+   `--format github`: each finding becomes an `::error` / `::warning`
+   annotation on the line it names; the exit code does not change.
 3. Reformat by hand following the rules below. Formatting is **behavior
    preserving**: never rename public members, change signatures, reorder
    `Attribute` lines, alter string literals, or change logic. If a rule would
@@ -51,7 +53,8 @@ ones.
    changes what the caller sees), propose it instead of doing it.
 4. Run `python scripts/check_vba_style.py --fix <files>` to normalize
    whitespace and line endings, then run it again in report mode until it is
-   clean (or every remaining warning is a deliberate exception you can name).
+   clean (or every remaining warning is a deliberate exception you can name;
+   see "Rule IDs and suppression").
 5. Summarize what changed. Write header text in the repository's language
    (English by default) and never mention an AI assistant in comments.
 
@@ -335,6 +338,80 @@ Capture `Err` before any other call; raise custom errors as
 - Keep lines readable (aim for 100 characters, hard limit 120). String
   literal contents and the trailing comment of an aligned declaration do not
   count toward the limit; the code around them does.
+
+## Rule IDs and suppression
+
+Every finding names its rule: `WARN  src\M_X.bas:12: [NextCounter] Next
+without the counter name` (with `--format github`, the annotation title is
+`vba-house-style/<rule>`). A WARN finding can be dropped in two ways; ERROR
+findings never are.
+
+- `--ignore RULE[,RULE...]` (repeatable) drops the named rules everywhere,
+  for example to adopt the style one rule at a time. An unknown rule or an
+  ERROR rule stops the checker with exit code 2.
+- A trailing comment that ends in `style-ignore: RULE[, RULE]` drops the
+  named rules on that code line only, for a deliberate exception:
+  `Dim strLegacy As String ' style-ignore: LocalName`. The directive works
+  only at the end of a line that holds code (not on comment lines, so header
+  and banner findings need `--ignore`), and it must name the rule exactly.
+  Put it on the line the finding reports (for a statement continued with
+  ` _`, on its last line); for a finding that stands for a
+  group (`Indent`, `BlankSection`, "N more"), that is the first offender,
+  and the whole group is dropped. The directive does not count toward the
+  line length, and a trailing comment that is only a directive does not
+  count for declaration alignment.
+
+Name the exception when you suppress a finding: a directive is a decision,
+not a way to silence the checker.
+
+| Rule | Level | Reports |
+|---|---|---|
+| `CrLf` | ERROR | line endings are not all CRLF |
+| `FinalCrLf` | ERROR | file does not end with CRLF |
+| `VbName` | ERROR | VB_Name does not match the file name |
+| `OptionExplicit` | ERROR | missing Option Explicit |
+| `Tab` | ERROR | tab character |
+| `TrailingSpace` | ERROR | trailing whitespace |
+| `BannerWidth` | ERROR | banner line not 79 characters |
+| `LineLength` | WARN | line longer than --max-line |
+| `ComponentHeader` | WARN | no ' MODULE: / ' CLASS: component header |
+| `HeaderMissing` | WARN | header fields missing |
+| `HeaderOrder` | WARN | header fields out of order |
+| `HeaderExtra` | WARN | extra header section not before UPDATED |
+| `FieldIndent` | WARN | header field text not at 3 spaces |
+| `UpdatedDate` | WARN | UPDATED not a real YYYY-MM-DD date |
+| `ReturnsSub` | WARN | RETURNS of a Sub not Nothing |
+| `InputsComponent` | WARN | component INPUTS not None at module / class level |
+| `InputsSignature` | WARN | procedure INPUTS not matching the signature |
+| `TitleCase` | WARN | procedure title not UPPERCASE |
+| `TitleCenter` | WARN | procedure title not centered |
+| `LabelIndent` | WARN | section label not one space after the apostrophe |
+| `LabelCase` | WARN | section label not UPPERCASE |
+| `LabelBanner` | WARN | section label without its opening or closing banner line |
+| `BlankProcedures` | WARN | blank lines after the previous End not 1 |
+| `BlankSection` | WARN | blank lines around a section banner |
+| `BlankSignature` | WARN | blank lines after the signature |
+| `BlankEnd` | WARN | blank lines before End not 1 |
+| `BlankGroup` | WARN | blank lines around a group banner block |
+| `SectionOrder` | WARN | body sections out of order |
+| `ProcName` | WARN | DECLARE not starting with the right Const PROC_NAME |
+| `DeclareMissing` | WARN | no DECLARE section for local variables or error handler |
+| `OnErrorInit` | WARN | first On Error GoTo outside INITIALIZE |
+| `ErrorLabel` | WARN | error label not found or not at column 0 |
+| `ExitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
+| `Indent` | WARN | statement or intent comment out of indentation |
+| `Align` | WARN | As or trailing comment not aligned in a declaration group |
+| `ConstCase` | WARN | module-level constant not UPPER_SNAKE_CASE |
+| `LocalName` | WARN | local variable with a Hungarian prefix or not PascalCase |
+| `CaseElse` | WARN | Select Case without Case Else |
+| `NextCounter` | WARN | Next without the counter name |
+| `Separator` | WARN | statement separator ':' |
+| `CompareMode` | WARN | InStr / StrComp without a compare mode |
+| `NullString` | WARN | "" instead of vbNullString |
+| `ParamByVal` | WARN | parameter without ByVal or ByRef |
+| `ParamType` | WARN | parameter without As type |
+| `ReturnType` | WARN | Function or Property Get without As type |
+| `Scope` | WARN | procedure without Public, Private or Friend |
 
 ## What not to do
 

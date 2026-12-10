@@ -3,6 +3,37 @@
 All notable changes to the `vba-house-style` plugin. Dates are in
 Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
+## [1.7.0] - 2026-12-10
+
+### Added
+
+- Checker: `--format github` prints each finding as a GitHub Actions
+  annotation (#37): `::error` for ERROR and `::warning` for WARN, with
+  `file=` (forward slashes), `line=` when the finding has one and
+  `title=vba-house-style/<rule>`; message and properties are escaped as the
+  workflow-command syntax requires. The `N error(s)` summary and the exit
+  code are the same in both formats. README shows a workflow step that runs
+  the checker on a VBA repository.
+- Checker: rule IDs and suppression of WARN findings (#38). Every finding
+  names one of 46 PascalCase rules, listed in `SKILL.md`. `--ignore
+  RULE[,RULE...]` (repeatable) drops WARN findings of those rules; an
+  unknown or ERROR rule exits with code 2. A trailing comment that ends in
+  `style-ignore: RULE[, RULE]` drops them on that code line; the directive
+  does not count toward the line length, and a comment that is only a
+  directive does not count for declaration alignment. ERROR findings are
+  never dropped and the exit code still depends only on them.
+
+### Changed
+
+- Checker output (behavior change, #38): each text line shows the rule
+  after the location (`WARN  path:12: [NextCounter] ...`), and the
+  `--format github` title is `vba-house-style/<rule>`. A script that parses
+  the text output must allow for the `[rule]` field.
+- CI: the unit tests and the style check of the worked example now run on
+  `ubuntu-latest` and `windows-latest` (#36). The label self-tests, the
+  plugin ZIP build and its upload stay on Linux, so one artifact is
+  produced per run.
+
 ## [1.6.0] - 2026-11-25
 
 ### Added

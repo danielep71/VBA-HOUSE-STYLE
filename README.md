@@ -4,7 +4,7 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v1.6.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v1.7.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -92,7 +92,16 @@ vba-house-style/
 ```powershell
 python skills\vba-house-style\scripts\check_vba_style.py src\          # report
 python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normalize, then report
+python skills\vba-house-style\scripts\check_vba_style.py --format github src\  # GitHub annotations
+python skills\vba-house-style\scripts\check_vba_style.py --ignore LocalName,Align src\  # skip rules
 ```
+
+Every finding names its rule, for example
+`WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. WARN
+findings can be dropped everywhere with `--ignore RULE[,RULE...]`, or on one
+code line with a trailing comment that ends in `style-ignore: RULE[, RULE]`;
+ERROR findings never are. The rule list is in
+[`SKILL.md`](skills/vba-house-style/SKILL.md#rule-ids-and-suppression).
 
 | Level | Flags |
 |---|---|
@@ -102,8 +111,26 @@ python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normali
 `--fix` touches whitespace and line endings only, never code, and skips the
 `.frm` designer block. The exit code is `1` while any error remains.
 
+`--format github` prints each finding as a GitHub Actions annotation
+(`::error` for ERROR, `::warning` for WARN), so findings show on the lines of
+a pull request; the `N error(s)` summary and the exit code are unchanged. A
+workflow step for a VBA repository, pinned to a release of this one:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/checkout@v4
+  with:
+    repository: danielep71/VBA-HOUSE-STYLE
+    ref: v1.7.0
+    path: .vba-house-style
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- run: python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github src
+```
+
 Tests (standard library only); CI runs the same command, plus a style check of
-`M_Example.bas`, which must stay clean:
+`M_Example.bas`, which must stay clean, on both Ubuntu and Windows:
 
 ```powershell
 python -m unittest discover -s tests
