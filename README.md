@@ -2,6 +2,8 @@
 
 # 🎨 VBA-HOUSE-STYLE
 
+<img src="assets/readme-banner.jpg" alt="VBA House Style — aligned VBA declarations in M_Example.bas" width="100%">
+
 **One skill, one style: exported VBA that reads the same in every repository.**
 
 [![Plugin](https://img.shields.io/badge/plugin-v1.7.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
