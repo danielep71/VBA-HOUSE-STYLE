@@ -33,7 +33,8 @@ FIELDS = ["PURPOSE", "WHY THIS EXISTS", "INPUTS", "RETURNS", "BEHAVIOR",
 PROC_RE = re.compile(
     r"^(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
     r"(Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", re.I)
-END_RE = re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
+STATIC_PROC_RE = re.compile(r"^(?:(?:Public|Private|Friend)\s+)?Static\s+", re.I)
+END_RE =re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
 BANNER_RE = re.compile(r"^'[-=]{5,}\s*$")
 LABEL_RE = re.compile(r"' [A-Z][A-Z /]+")
 # Header field text starts three spaces after the apostrophe (SKILL.md
@@ -128,6 +129,8 @@ ERR_READ_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\b(?!\s*\.\s*(?:Raise|Clear)\b
 ERR_RAISE_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\s*\.\s*Raise\b", re.I)
 PROC_NAME_DECL_RE = re.compile(r"\s*Const\s+PROC_NAME\b", re.I)
 NAMED_SOURCE_RE = re.compile(r"Source\s*:=\s*(.*)$", re.I | re.S)
+DIM_STMT_RE = re.compile(r"Dim\s+(.*)$", re.I)
+SET_STMT_RE = re.compile(r"(?<![\w.])Set\s+([A-Za-z]\w*)\s*=\s*([A-Za-z]\w*)?", re.I)
 
 # Every finding names one rule. ERROR rules cannot be suppressed.
 RULES: dict[str, tuple[str, str]] = {
@@ -170,6 +173,7 @@ RULES: dict[str, tuple[str, str]] = {
     "ExitProcedure": ("WARN", "no Exit in EXIT PROCEDURE before the error label"),
     "ErrorCapture": ("WARN", "error handler not capturing Err before other statements"),
     "RaiseSource": ("WARN", "Err.Raise without PROC_NAME as the source"),
+    "SetNothing": ("WARN", "local object variable not set to Nothing"),
     "Indent": ("WARN", "statement or intent comment out of indentation"),
     "ContinuationIndent": ("WARN", "continuation line not indented 4 more than its statement"),
     # Declarations and statements
@@ -628,6 +632,54 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     return out
 
 
+def release_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
+                     last: int) -> list[tuple[int, str, str]]:
+    """Local object variables that are never released (SKILL.md section 7),
+    as (line number of their Dim, rule, message). stmts holds the (line
+    index, code) of each statement in lines[first:last]. A variable declared
+    with Dim in the procedure and assigned with Set to anything but Nothing
+    needs Set <name> = Nothing in the EXIT PROCEDURE section or, when the
+    procedure has none, on a line after its last such assignment. Static and
+    module-level variables, parameters, the function's own name and
+    variables never assigned with Set (For Each counters, New-declared
+    objects) are not checked; check() skips Static procedures, whose locals
+    all keep their values between calls."""
+    sections = body_sections(lines, first, last)
+    exit_at = next((at for title, at in sections if title == "EXIT PROCEDURE"), None)
+    exit_stop = next((at for _, at in sections if exit_at is not None and at > exit_at), last)
+    dims: dict[str, tuple[int, str]] = {}       # lower name -> (Dim line index, name)
+    assigned: dict[str, int] = {}               # lower name -> last Set line index
+    released: dict[str, list[int]] = {}         # lower name -> Set ... = Nothing lines
+    for i, code in stmts:
+        for part in re.split(r":(?!=)", code):
+            part = part.strip()
+            m = DIM_STMT_RE.match(part)
+            for decl in split_args(m.group(1)) if m else []:
+                name = re.match(r"([A-Za-z]\w*)", decl)
+                if name:
+                    dims.setdefault(name.group(1).lower(), (i, name.group(1)))
+            for m in SET_STMT_RE.finditer(part):
+                key = m.group(1).lower()
+                if (m.group(2) or "").lower() == "nothing":
+                    released.setdefault(key, []).append(i)
+                else:
+                    assigned[key] = i
+    out: list[tuple[int, str, str]] = []
+    for key, last_set in assigned.items():
+        if key not in dims:
+            continue
+        dim_at, name = dims[key]
+        if exit_at is not None:
+            if not any(exit_at < i < exit_stop for i in released.get(key, [])):
+                out.append((dim_at + 1, "SetNothing",
+                            f"local object {name} is not set to Nothing in EXIT PROCEDURE"))
+        elif not any(i > last_set for i in released.get(key, [])):
+            out.append((dim_at + 1, "SetNothing", f"local object {name} is not set to "
+                                                  f"Nothing after its last Set "
+                                                  f"(line {last_set + 1})"))
+    return sorted(out)
+
+
 def raise_source(rest: str) -> str | None:
     """The source argument of an Err.Raise whose arguments are rest (the
     code after "Raise"): "" when there is none, None when the arguments
@@ -975,6 +1027,10 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
         for line_no, rule, msg in handler_problems(lines, stmts, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
+        # Every local of a Static procedure keeps its value between calls.
+        if not STATIC_PROC_RE.match(sig_code):
+            for line_no, rule, msg in release_problems(lines, stmts, first, end):
+                add("WARN", line_no, rule, f"{name}: {msg}")
         if not compact and body > TRIVIAL_MAX:
             kind = m.group(1).split()[0].capitalize()
             for line_no, rule, msg in body_problems(lines, stmts, first, end,
