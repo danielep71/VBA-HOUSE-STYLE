@@ -33,6 +33,12 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   aligned under an opening parenthesis are now reported (`--ignore
   ContinuationIndent` keeps the old behaviour); continued comments,
   module-level declarations and `#If` blocks are not checked.
+- Checker: WARN rule `SetNothing` (#46). A local variable (`Dim` in the
+  procedure) assigned with `Set` to an object must be released with
+  `Set <name> = Nothing` in `EXIT PROCEDURE`, or, without that section,
+  after its last `Set`. Reported on the `Dim` line; `Static`, module-level
+  variables, parameters, the function's return value, `For Each` counters
+  and variables never set are not checked.
 
 ## [1.7.0] - 2026-12-10
 

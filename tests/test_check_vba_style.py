@@ -1062,6 +1062,89 @@ class CheckerTest(unittest.TestCase):
         directive = code[:-1] + (code[-1] + " ' style-ignore: ContinuationIndent",)
         self.assertEqual(self.continued(*directive), [])
 
+    # Object release (SetNothing).
+    def released(self, dims: list[str], *parts: tuple[str, list[str]],
+                 signature: str = "Public Sub M_Test_Run()",
+                 ignore: frozenset[str] = frozenset()) -> list[tuple[int, str]]:
+        """(line number, message) of the SetNothing findings of a procedure
+        whose DECLARE holds dims, and the line number of each dim in
+        self.dim_at."""
+        path = self.dir / "M_Test.bas"
+        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        declare = ("DECLARE", [DECLARE[1][0], ""] + dims)
+        for name, lines in (declare,) + parts:
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        end = "End Function" if " Function " in signature else "End Sub"
+        text = module("M_Test", proc + [end])
+        path.write_bytes(text.encode("latin-1"))
+        rows = text.split("\r\n")
+        self.dim_at = [rows.index(d) + 1 for d in dims]
+        return [(n, msg) for _, n, rule, msg in cvs.check(path, 120, ignore)
+                if rule == "SetNothing"]
+
+    OPEN_BOOK = ("DO WORK", ["    'Open the book", "        Set Book = Workbooks.Add"])
+    RELEASE = ("EXIT PROCEDURE", ["    'Release the book", "        Set Book = Nothing",
+                                  "    'Exit before the error handler", "        Exit Sub"])
+
+    def test_object_released_in_exit_procedure_is_silent(self) -> None:
+        self.assertEqual(self.released(["    Dim Book As Object"], INIT, self.OPEN_BOOK,
+                                       self.RELEASE, HANDLER), [])
+
+    def test_object_not_released_warns_on_its_dim(self) -> None:
+        found = self.released(["    Dim Book As Object"], INIT, self.OPEN_BOOK, EXIT, HANDLER)
+        self.assertEqual(found, [(self.dim_at[0], "M_Test_Run: local object Book is not set "
+                                                  "to Nothing in EXIT PROCEDURE")])
+
+    def test_release_only_in_the_error_handler_warns(self) -> None:
+        handler = ("ERROR HANDLER", HANDLER[1][:1] + [
+            "    'Capture the error number", "        Count = Err.Number",
+            "    'Release the book", "        Set Book = Nothing",
+            "    'Raise a descriptive error", "        Err.Raise Count, PROC_NAME"])
+        found = self.released(["    Dim Book As Object", "    Dim Count As Long"],
+                              INIT, self.OPEN_BOOK, EXIT, handler)
+        self.assertEqual([n for n, _ in found], [self.dim_at[0]])
+
+    def test_procedure_without_exit_procedure_releases_after_the_last_set(self) -> None:
+        good = ("DO WORK", self.OPEN_BOOK[1] + ["    'Release the book",
+                                                "        Set Book = Nothing"])
+        self.assertEqual(self.released(["    Dim Book As Object"], good), [])
+        bad = ("DO WORK", ["    'Start clean", "        Set Book = Nothing"]
+               + self.OPEN_BOOK[1])
+        found = self.released(["    Dim Book As Object"], bad)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("is not set to Nothing after its last Set (line", found[0][1])
+
+    def test_static_return_value_for_each_and_new_objects_are_silent(self) -> None:
+        code = ("DO WORK", ["    'Keep the cache", "        Set Cache = New Collection",
+                            "    'Walk the sheets", "        For Each Sheet In Book.Sheets",
+                            "            Debug.Print Sheet.Name",
+                            "        Next Sheet",
+                            "    'Return the list", "        Set M_Test_Get = Items",
+                            "        Items.Add 1"])
+        dims = ["    Static Cache As Collection", "    Dim Sheet As Object",
+                "    Dim Items As New Collection", "    Dim Book As Object"]
+        self.assertEqual(self.released(
+            dims, code, signature="Public Function M_Test_Get() As Collection"), [])
+
+    def test_several_names_in_one_dim(self) -> None:
+        code = ("DO WORK", ["    'Open two books", "        Set First = Workbooks.Add",
+                            "        Set Second = Workbooks.Add"])
+        release = ("EXIT PROCEDURE", ["    'Release the first book",
+                                      "        Set First = Nothing",
+                                      "    'Exit before the error handler", "        Exit Sub"])
+        found = self.released(["    Dim First As Object, Second As Object"],
+                              INIT, code, release, HANDLER)
+        self.assertEqual(found, [(self.dim_at[0], "M_Test_Run: local object Second is not "
+                                                  "set to Nothing in EXIT PROCEDURE")])
+
+    def test_set_nothing_can_be_suppressed(self) -> None:
+        parts = (INIT, self.OPEN_BOOK, EXIT, HANDLER)
+        self.assertTrue(self.released(["    Dim Book As Object"], *parts))
+        self.assertEqual(self.released(["    Dim Book As Object"], *parts,
+                                       ignore=frozenset({"SetNothing"})), [])
+        self.assertEqual(self.released(
+            ["    Dim Book As Object ' style-ignore: SetNothing"], *parts), [])
+
     def test_next_closing_two_loops(self) -> None:
         code = ["    'Walk the grid", "        For Row = 1 To 2", "            For Col = 1 To 2",
                 "                Debug.Print Row, Col", "        Next Col, Row",

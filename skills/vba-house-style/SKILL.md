@@ -350,6 +350,14 @@ continued over several lines.
   capital (`strName`); `Strength` and `Intent` are words. Module-level
   variables, constants and parameters are not checked. Whether a name is
   descriptive is left to the reviewer.
+  `SetNothing` reports, on its `Dim` line, a local variable assigned with
+  `Set <name> = <object>` that has no `Set <name> = Nothing` in the
+  `EXIT PROCEDURE` section or, in a procedure without that section, after
+  its last `Set`. A release only in the error handler does not count when
+  `EXIT PROCEDURE` exists. The rule reads where the release is written, not
+  which paths reach it. `Static` and module-level variables, parameters,
+  `Set <FunctionName> =`, `For Each` counters and variables never assigned
+  with `Set` are not checked.
 - `Select Case` with `Case Else` whenever unexpected values matter. The
   checker reports every `Select Case` without one (nested blocks are matched
   to their own `End Select`); add `Case Else` or name the exception.
@@ -419,6 +427,7 @@ not a way to silence the checker.
 | `ExitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
 | `ErrorCapture` | WARN | error handler not capturing Err before other statements |
 | `RaiseSource` | WARN | Err.Raise without PROC_NAME as the source |
+| `SetNothing` | WARN | local object variable not set to Nothing |
 | `Indent` | WARN | statement or intent comment out of indentation |
 | `ContinuationIndent` | WARN | continuation line not indented 4 more than its statement |
 | `Align` | WARN | As or trailing comment not aligned in a declaration group |
