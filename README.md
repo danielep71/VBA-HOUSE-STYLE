@@ -9,6 +9,9 @@
 [![Python](https://img.shields.io/badge/python-3%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge)](LICENSE)
+[![Clones](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fclones.json&style=for-the-badge&label=clones)](docs/TRAFFIC.md)
+[![Visitors](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fvisitors.json&style=for-the-badge&label=visitors%20(14d))](docs/TRAFFIC.md)
+[![Visits](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fvisits.json&style=for-the-badge&label=visits)](docs/TRAFFIC.md)
 
 [✨ Features](#-features) ·
 [👀 At a glance](#-the-style-at-a-glance) ·
@@ -17,7 +20,8 @@
 [🚀 Release](#-release-a-new-version) ·
 [💻 Local install](#-local-only-install) ·
 [📝 Changelog](CHANGELOG.md) ·
-[🏷️ Issue labels](docs/ISSUE_LABELS.md)
+[🏷️ Issue labels](docs/ISSUE_LABELS.md) ·
+[📈 Traffic](docs/TRAFFIC.md)
 
 </div>
 
@@ -69,9 +73,10 @@ vba-house-style/
 ├── .github/
 │   ├── labels.json                 🏷️ issue label catalogue
 │   ├── scripts/                    🔄 label sync and drift scripts
-│   └── workflows/                  ⚙️ CI, label sync, label drift
+│   └── workflows/                  ⚙️ CI, label sync, label drift, traffic
 ├── docs/
-│   └── ISSUE_LABELS.md             📋 how the labels are used
+│   ├── ISSUE_LABELS.md             📋 how the labels are used
+│   └── TRAFFIC.md                  📈 traffic history and the traffic App
 ├── skills/
 │   └── vba-house-style/
 │       ├── SKILL.md                📘 the rules and the workflow
@@ -80,7 +85,8 @@ vba-house-style/
 │       └── scripts/
 │           └── check_vba_style.py  🔍 checker; --fix normalizes whitespace only
 ├── tests/
-│   └── test_check_vba_style.py     🧪 checker tests
+│   ├── test_check_vba_style.py     🧪 checker tests
+│   └── test_daily_traffic.py       🧪 traffic workflow tests
 ├── tools/
 │   └── build_plugin.py             🛠️ builds the uploadable ZIP
 ├── CHANGELOG.md                    📝 what changed in each version
