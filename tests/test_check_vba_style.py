@@ -938,7 +938,7 @@ class CheckerTest(unittest.TestCase):
                 "            Index + 1",
                 "    'Branch on a long condition",
                 "        If Index > 1 And _",
-                "                Index < 9 Then",
+                "            Index < 9 Then",
                 "            Debug.Print Index",
                 "        End If",
                 "#If VBA7 Then",
@@ -973,6 +973,81 @@ class CheckerTest(unittest.TestCase):
                  "      Debug.Print 2", "#End If"]
         self.assertFinding(self.sections(DECLARE, ("DO WORK", plain)),
                            "statement indented 6 spaces, expected 8")
+
+    # Continuation lines (ContinuationIndent).
+    def continued(self, *code: str, declare: tuple[str, list[str]] = DECLARE,
+                  ignore: frozenset[str] = frozenset()) -> list[tuple[int, str]]:
+        """(line number, message) of the ContinuationIndent findings of a DO
+        WORK section holding code, and the line number of its first line."""
+        path = self.dir / "M_Test.bas"
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        for name, lines in (declare, ("DO WORK", list(code))):
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        text = module("M_Test", proc + ["End Sub"])
+        path.write_bytes(text.encode("latin-1"))
+        self.code_at = text.split("\r\n").index(code[0]) + 1 if code else 0
+        return [(n, msg) for _, n, rule, msg in cvs.check(path, 120, ignore)
+                if rule == "ContinuationIndent"]
+
+    def test_continuations_four_spaces_right_are_silent(self) -> None:
+        self.assertEqual(self.continued(
+            "    'Report the totals", "        Debug.Print Index, _", "            Index + 1",
+            "    'Report three values", "        Debug.Print Index, _",
+            "            Index + 1, _", "            Index + 2",
+            "    'Branch on a long condition", "        If Index > 1 And _",
+            "            Index < 9 Then", "            Debug.Print Index, _",
+            "                Index", "        End If"), [])
+
+    def test_continuation_out_of_column_warns(self) -> None:
+        for lead in (8, 16, 20, 10):
+            with self.subTest(lead=lead):
+                found = self.continued("    'Report the totals", "        Debug.Print Index, _",
+                                       " " * lead + "Index + 1")
+                self.assertEqual(found, [(self.code_at + 2, "M_Test_Run: continuation line "
+                                          f"indented {lead} spaces, expected 12")])
+
+    def test_mixed_continuation_columns_give_one_finding(self) -> None:
+        found = self.continued("    'Report four values", "        Debug.Print Index, _",
+                               "            Index + 1, _", "                Index + 2, _",
+                               "              Index + 3")
+        self.assertEqual(found, [(self.code_at + 3, "M_Test_Run: continuation line "
+                                  "indented 16 spaces, expected 12")])
+
+    def test_arguments_under_the_parenthesis_warn(self) -> None:
+        found = self.continued("    'Join the parts", "        Text = Join(Array(First, _",
+                               "                          Second), Sep)")
+        self.assertEqual([n for n, _ in found], [self.code_at + 2])
+
+    def test_continued_dim_in_declare(self) -> None:
+        good = ("DECLARE", [DECLARE[1][0], "", "    Dim First As Long, _",
+                            "        Second As Long"])
+        self.assertEqual(self.continued("    'Count once", "        Debug.Print 1",
+                                        declare=good), [])
+        bad = ("DECLARE", [DECLARE[1][0], "", "    Dim First As Long, _",
+                           "        Second As Long, _", "            Third As Long"])
+        found = self.continued("    'Count once", "        Debug.Print 1", declare=bad)
+        self.assertEqual([msg for _, msg in found],
+                         ["M_Test_Run: continuation line indented 12 spaces, expected 8"])
+
+    def test_continued_comments_module_level_and_conditional_code_are_silent(self) -> None:
+        self.assertEqual(self.continued(
+            "    'An intent comment that VBA continues _", "    on this line",
+            "        Debug.Print 1 ' a trailing comment _", "        Debug.Print 2",
+            "#If VBA7 Then", "        Debug.Print 1, _", "                  2", "#End If"), [])
+        path = self.dir / "M_Test.bas"
+        body = ["Private Declare PtrSafe Function GetTickCount Lib \"kernel32\" _",
+                "                         () As Long"]
+        path.write_bytes(module("M_Test", body).encode("latin-1"))
+        self.assertFalse([f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"])
+
+    def test_continuation_indent_can_be_suppressed(self) -> None:
+        code = ("    'Report the totals", "        Debug.Print Index, _",
+                "                Index + 1, _", "            Index + 2")
+        self.assertTrue(self.continued(*code))
+        self.assertEqual(self.continued(*code, ignore=frozenset({"ContinuationIndent"})), [])
+        directive = code[:-1] + (code[-1] + " ' style-ignore: ContinuationIndent",)
+        self.assertEqual(self.continued(*directive), [])
 
     def test_next_closing_two_loops(self) -> None:
         code = ["    'Walk the grid", "        For Row = 1 To 2", "            For Col = 1 To 2",

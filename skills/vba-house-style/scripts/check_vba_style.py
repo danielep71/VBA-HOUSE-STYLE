@@ -171,6 +171,7 @@ RULES: dict[str, tuple[str, str]] = {
     "ErrorCapture": ("WARN", "error handler not capturing Err before other statements"),
     "RaiseSource": ("WARN", "Err.Raise without PROC_NAME as the source"),
     "Indent": ("WARN", "statement or intent comment out of indentation"),
+    "ContinuationIndent": ("WARN", "continuation line not indented 4 more than its statement"),
     # Declarations and statements
     "Align": ("WARN", "As or trailing comment not aligned in a declaration group"),
     "ConstCase": ("WARN", "module-level constant not UPPER_SNAKE_CASE"),
@@ -759,6 +760,40 @@ def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
     return sorted(out)
 
 
+def continuation_problems(lines: list[str], first: int,
+                          last: int) -> list[tuple[int, str, str]]:
+    """Statements in lines[first:last] continued with " _" whose continuation
+    lines are not all indented 4 more than the first line of the statement
+    (SKILL.md section 7), as (line number, rule, message). One finding per
+    statement, on its first wrong continuation line. A comment ending in " _"
+    is not a statement, and statements inside #If ... #End If or with a tab
+    in their indentation are not checked."""
+    out: list[tuple[int, str, str]] = []
+    conditional = 0                 # open #If ... #End If regions
+    n = first
+    while n < last:
+        code = code_view(tokenize(lines[n])).strip()
+        stop = n
+        while code_view(tokenize(lines[stop])).endswith(" _") and stop + 1 < last:
+            stop += 1
+        if code.startswith("#"):
+            if CC_IF_RE.match(code):
+                conditional += 1
+            elif CC_END_IF_RE.match(code):
+                conditional = max(0, conditional - 1)
+        elif stop > n and not conditional:
+            leads = [len(ln) - len(ln.lstrip(" ")) for ln in lines[n:stop + 1]]
+            want = leads[0] + INDENT_STEP
+            if all(ln[lead:lead + 1] != "\t" for ln, lead in zip(lines[n:stop + 1], leads)):
+                wrong = next((k for k in range(1, len(leads)) if leads[k] != want), None)
+                if wrong is not None:
+                    out.append((n + wrong + 1, "ContinuationIndent",
+                                f"continuation line indented {leads[wrong]} spaces, "
+                                f"expected {want}"))
+        n = stop + 1
+    return out
+
+
 def fix(raw: bytes) -> bytes:
     text = raw.decode("latin-1").replace("\r\n", "\n").replace("\r", "\n")
     lines = text.split("\n")
@@ -920,6 +955,8 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                 add("WARN", end + 1, "BlankEnd", f"{name}: {blanks} blank lines before "
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
+            add("WARN", line_no, rule, f"{name}: {msg}")
+        for line_no, rule, msg in continuation_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
         stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
         for line_no, rule, msg in handler_problems(lines, stmts, first, end):

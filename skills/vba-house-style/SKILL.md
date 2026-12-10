@@ -279,9 +279,9 @@ at 8 spaces. Nested blocks add 4 spaces per level from there.
 - The checker reports, in every body section except `DECLARE`, a statement
   that is not at 8 spaces plus 4 per open block and an intent comment (text
   right after the apostrophe) outside any block that is not at 4 spaces. One
-  finding per section and kind. Continuation lines, labels, `#If` lines,
-  comments inside a block and commented-out code (`'` followed by spaces)
-  are not checked; a procedure with a line it cannot classify (`:` between
+  finding per section and kind. Continuation lines (`ContinuationIndent`
+  checks them), labels, `#If` lines, comments inside a block and
+  commented-out code (`'` followed by spaces) are not checked; a procedure with a line it cannot classify (`:` between
   statements, a line number), with unbalanced blocks, or with a block opened
   or closed inside `#If` ... `#End If` is not reported.
 
@@ -335,6 +335,12 @@ continued over several lines.
 - Line continuation: break after an operator or comma, continuation lines
   indented 4 more than the statement; for `Err.Raise` keep number and source
   on the first line and the message on the next.
+  `ContinuationIndent` reports, inside a procedure, a statement continued
+  with ` _` whose continuation lines are not all at the column of its first
+  line plus 4 (one finding per statement, on its first wrong line; a
+  `style-ignore:` directive goes on the last line). Arguments aligned under
+  an opening parenthesis are reported; continued comments, module-level
+  declarations and statements inside `#If` ... `#End If` are not checked.
 - Local variables: PascalCase, descriptive (`NormalizedHoverMode`,
   `ShapeIndex`), no Hungarian prefixes; object variables released with
   `Set x = Nothing` in the exit/cleanup path. The checker reports a `Dim` or
@@ -414,6 +420,7 @@ not a way to silence the checker.
 | `ErrorCapture` | WARN | error handler not capturing Err before other statements |
 | `RaiseSource` | WARN | Err.Raise without PROC_NAME as the source |
 | `Indent` | WARN | statement or intent comment out of indentation |
+| `ContinuationIndent` | WARN | continuation line not indented 4 more than its statement |
 | `Align` | WARN | As or trailing comment not aligned in a declaration group |
 | `ConstCase` | WARN | module-level constant not UPPER_SNAKE_CASE |
 | `LocalName` | WARN | local variable with a Hungarian prefix or not PascalCase |
