@@ -305,6 +305,18 @@ ErrorHandler:
 Capture `Err` before any other call; raise custom errors as
 `vbObjectError + <constant>` with `PROC_NAME` as the source.
 
+The checker reads the `ERROR HANDLER` section from the label of the first
+`On Error GoTo`. `ErrorCapture` reports a handler whose first statement does
+not read `Err` (`Err.Number`, `Err.Description`, `Err.Source`, or `Err`
+alone), and a statement that does not read `Err` before the last one that
+does: a cleanup call or `On Error` there clears `Err` before it is read. A
+nested block counts as one statement, by its opening line, so
+`Select Case Err.Number` is a capture, while an `If` block that reads `Err`
+only inside is not one. `RaiseSource` reports, in a procedure that declares
+`PROC_NAME`, an `Err.Raise` whose source (the second argument, or
+`Source:=`) is missing or is not `PROC_NAME`, also when the call is
+continued over several lines.
+
 ## 7. Statement-level conventions
 
 - The `VBA.` qualifier on library calls (`VBA.Len`, `VBA.Trim$`,
@@ -399,6 +411,8 @@ not a way to silence the checker.
 | `OnErrorInit` | WARN | first On Error GoTo outside INITIALIZE |
 | `ErrorLabel` | WARN | error label not found or not at column 0 |
 | `ExitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
+| `ErrorCapture` | WARN | error handler not capturing Err before other statements |
+| `RaiseSource` | WARN | Err.Raise without PROC_NAME as the source |
 | `Indent` | WARN | statement or intent comment out of indentation |
 | `Align` | WARN | As or trailing comment not aligned in a declaration group |
 | `ConstCase` | WARN | module-level constant not UPPER_SNAKE_CASE |

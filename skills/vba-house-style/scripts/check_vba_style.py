@@ -121,6 +121,13 @@ CC_END_IF_RE = re.compile(r"#\s*End\s*If\b", re.I)
 # the WARN rules to drop on that line: ' style-ignore: LocalName, Align
 DIRECTIVE_RE = re.compile(r"\bstyle-ignore:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)\s*$")
 DIRECTIVE_ONLY_RE = re.compile(r"'\s*style-ignore:[\w\s,]*$")
+# Error handler (SKILL.md "Error handling pattern"): a statement that reads
+# Err (Err.Number, Err.Description, Err.Source, or Err alone, whose default
+# member is Number) is a capture; Err.Raise and Err.Clear are not reads.
+ERR_READ_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\b(?!\s*\.\s*(?:Raise|Clear)\b)", re.I)
+ERR_RAISE_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\s*\.\s*Raise\b", re.I)
+PROC_NAME_DECL_RE = re.compile(r"\s*Const\s+PROC_NAME\b", re.I)
+NAMED_SOURCE_RE = re.compile(r"Source\s*:=\s*(.*)$", re.I | re.S)
 
 # Every finding names one rule. ERROR rules cannot be suppressed.
 RULES: dict[str, tuple[str, str]] = {
@@ -161,6 +168,8 @@ RULES: dict[str, tuple[str, str]] = {
     "OnErrorInit": ("WARN", "first On Error GoTo outside INITIALIZE"),
     "ErrorLabel": ("WARN", "error label not found or not at column 0"),
     "ExitProcedure": ("WARN", "no Exit in EXIT PROCEDURE before the error label"),
+    "ErrorCapture": ("WARN", "error handler not capturing Err before other statements"),
+    "RaiseSource": ("WARN", "Err.Raise without PROC_NAME as the source"),
     "Indent": ("WARN", "statement or intent comment out of indentation"),
     # Declarations and statements
     "Align": ("WARN", "As or trailing comment not aligned in a declaration group"),
@@ -553,6 +562,91 @@ def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     return problems
 
 
+def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
+                     last: int) -> list[tuple[int, str, str]]:
+    """Error handler problems of one procedure (SKILL.md "Error handling
+    pattern"), as (line number, rule, message). stmts holds the (line index,
+    code) of each statement in lines[first:last].
+
+    ErrorCapture: in the ERROR HANDLER section, the statements after the
+    label of the first On Error GoTo are read at the handler's own level; a
+    nested block counts as one statement, by its opening line. The first must
+    read Err, and every statement before the last one that reads Err (inside
+    a block too) must read it as well. A handler that cannot be read (blocks
+    that do not balance, a line that cannot be classified) is not reported.
+
+    RaiseSource: in a procedure that declares PROC_NAME, the source argument
+    of each Err.Raise (second positional, or Source:=) must be PROC_NAME."""
+    out: list[tuple[int, str, str]] = []
+    sections = body_sections(lines, first, last)
+    handler = next((at for title, at in sections if title == "ERROR HANDLER"), None)
+    goto = next((m.group(1) for _, c in stmts if (m := ON_ERROR_GOTO_RE.match(c))), None)
+    if handler is not None and goto is not None:
+        stop = next((at for _, at in sections if at > handler), last)
+        label_at = next((i for i, c in stmts if handler < i < stop
+                         and (m := LABEL_AT_RE.match(c))
+                         and m.group(2).lower() == goto.lower()), None)
+        units: list[list] = []          # [line index, opener reads Err, block reads Err]
+        stack: list[str] = []
+        readable = label_at is not None
+        for i, c in stmts if readable else []:
+            if not label_at <= i < stop:
+                continue
+            code = c[LABEL_AT_RE.match(c).end():] if i == label_at else c
+            code = code.strip()
+            if not code or code.startswith("#") or LABEL_LINE_RE.match(code):
+                continue
+            outer = not stack
+            if block_step(code, stack) is None:
+                readable = False
+                break
+            reads = ERR_READ_RE.search(code) is not None
+            if outer:
+                units.append([i, reads, reads])
+            elif units:
+                units[-1][2] = units[-1][2] or reads
+        if readable and not stack and units:
+            if not units[0][1]:
+                out.append((units[0][0] + 1, "ErrorCapture",
+                            f"first statement after {goto}: does not read Err"))
+            else:
+                last_read = max(n for n, unit in enumerate(units) if unit[2])
+                bad = next((unit for unit in units[:last_read] if not unit[1]), None)
+                if bad is not None:
+                    out.append((bad[0] + 1, "ErrorCapture",
+                                "statement before the last Err capture "
+                                f"(line {units[last_read][0] + 1}) does not read Err"))
+    if any(PROC_NAME_DECL_RE.match(c) for _, c in stmts):
+        for i, c in stmts:
+            for m in ERR_RAISE_RE.finditer(c):
+                source = raise_source(c[m.end():])
+                if source is not None and source.lower() != "proc_name":
+                    what = ("has no source" if not source else "source is a string literal"
+                            if source.startswith('"') else f"source is {source}")
+                    out.append((i + 1, "RaiseSource", f"Err.Raise {what}, expected PROC_NAME"))
+    return out
+
+
+def raise_source(rest: str) -> str | None:
+    """The source argument of an Err.Raise whose arguments are rest (the
+    code after "Raise"): "" when there is none, None when the arguments
+    cannot be read. Strings are already masked, so ":" and Else end the
+    statement."""
+    rest = re.split(r":(?!=)", rest)[0]
+    rest = re.split(r"\bElse\b", rest, maxsplit=1, flags=re.I)[0].strip()
+    args = split_args(rest)
+    if rest.startswith("("):
+        parsed = call_args(rest, 0)
+        if parsed is None:
+            return None
+        if not rest[parsed[1]:].strip():
+            args = parsed[0]
+    if any(re.match(r"\w+\s*:=", a) for a in args):
+        named = next((m for a in args if (m := NAMED_SOURCE_RE.match(a))), None)
+        return named.group(1).strip() if named else ""
+    return args[1].strip() if len(args) > 1 else ""
+
+
 def is_intent_comment(line: str) -> bool:
     """A comment line whose text starts right after the apostrophe. Banner
     lines, section labels (' TITLE), lone apostrophes and commented-out code
@@ -825,8 +919,10 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
+        stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
+        for line_no, rule, msg in handler_problems(lines, stmts, first, end):
+            add("WARN", line_no, rule, f"{name}: {msg}")
         if not compact and body > TRIVIAL_MAX:
-            stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
             kind = m.group(1).split()[0].capitalize()
             for line_no, rule, msg in body_problems(lines, stmts, first, end,
                                                     f"{component}.{name}", kind):
