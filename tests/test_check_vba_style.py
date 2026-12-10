@@ -501,11 +501,16 @@ class CheckerTest(unittest.TestCase):
     def test_raise_named_and_parenthesized_sources(self) -> None:
         for call in ("Err.Raise Number:=Err.Number, Source:=PROC_NAME",
                      "Call Err.Raise(Err.Number, PROC_NAME)",
-                     "VBA.Err.Raise (Err.Number), PROC_NAME"):
+                     "VBA.Err.Raise (Err.Number), PROC_NAME",
+                     'Err.Raise Err.Number, PROC_NAME, Description:="Run failed"',
+                     'Call Err.Raise(Err.Number, PROC_NAME, Description:="Run failed")'):
             with self.subTest(call=call):
                 self.assertNoFinding(self.handler("    'Raise it again", "        " + call),
                                      "Err.Raise")
         findings = self.handler("    'Raise it again", "        Call Err.Raise(Err.Number, SRC)")
+        self.assertFinding(findings, "Err.Raise source is SRC")
+        findings = self.handler("    'Raise it again",
+                                '        Err.Raise Err.Number, SRC, Description:="Run failed"')
         self.assertFinding(findings, "Err.Raise source is SRC")
 
     def test_continued_raise_reads_the_source(self) -> None:

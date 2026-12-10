@@ -641,10 +641,12 @@ def raise_source(rest: str) -> str | None:
             return None
         if not rest[parsed[1]:].strip():
             args = parsed[0]
-    if any(re.match(r"\w+\s*:=", a) for a in args):
-        named = next((m for a in args if (m := NAMED_SOURCE_RE.match(a))), None)
-        return named.group(1).strip() if named else ""
-    return args[1].strip() if len(args) > 1 else ""
+    named = next((m for a in args if (m := NAMED_SOURCE_RE.match(a))), None)
+    if named:
+        return named.group(1).strip()
+    # Positional arguments come before the first named one.
+    positional = next((n for n, a in enumerate(args) if re.match(r"\w+\s*:=", a)), len(args))
+    return args[1].strip() if positional > 1 else ""
 
 
 def is_intent_comment(line: str) -> bool:
