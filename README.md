@@ -93,7 +93,15 @@ vba-house-style/
 python skills\vba-house-style\scripts\check_vba_style.py src\          # report
 python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normalize, then report
 python skills\vba-house-style\scripts\check_vba_style.py --format github src\  # GitHub annotations
+python skills\vba-house-style\scripts\check_vba_style.py --ignore localName,align src\  # skip rules
 ```
+
+Every finding names its rule, for example
+`WARN  src\M_X.bas:12: [nextCounter] Next without the counter name`. WARN
+findings can be dropped everywhere with `--ignore RULE[,RULE...]`, or on one
+code line with a trailing comment that ends in `style-ignore: RULE[, RULE]`;
+ERROR findings never are. The rule list is in
+[`SKILL.md`](skills/vba-house-style/SKILL.md#rule-ids-and-suppression).
 
 | Level | Flags |
 |---|---|
