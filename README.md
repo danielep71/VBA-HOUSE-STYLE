@@ -103,7 +103,7 @@ python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normali
 `.frm` designer block. The exit code is `1` while any error remains.
 
 Tests (standard library only); CI runs the same command, plus a style check of
-`M_Example.bas`, which must stay clean:
+`M_Example.bas`, which must stay clean, on both Ubuntu and Windows:
 
 ```powershell
 python -m unittest discover -s tests
