@@ -3,6 +3,15 @@
 All notable changes to the `vba-house-style` plugin. Dates are in
 Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
+## [Unreleased]
+
+### Changed
+
+- CI: the unit tests and the style check of the worked example now run on
+  `ubuntu-latest` and `windows-latest` (#36). The label self-tests, the
+  plugin ZIP build and its upload stay on Linux, so one artifact is
+  produced per run.
+
 ## [1.6.0] - 2026-11-25
 
 ### Added
