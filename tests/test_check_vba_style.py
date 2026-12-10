@@ -1041,6 +1041,19 @@ class CheckerTest(unittest.TestCase):
         path.write_bytes(module("M_Test", body).encode("latin-1"))
         self.assertFalse([f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"])
 
+    def test_procedure_wrapped_in_conditional_compilation_is_silent(self) -> None:
+        path = self.dir / "M_Test.bas"
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""] \
+            + [BANNER, "' DO WORK", BANNER, "    'Report the totals",
+               "        Debug.Print 1, _", "                2", "", "End Sub"]
+        for body, reported in ((proc, True), (["#If VBA7 Then"] + proc + ["#End If"], False),
+                               (["#If VBA7 Then", "#End If"] + proc, True)):
+            with self.subTest(first=body[0]):
+                path.write_bytes(module("M_Test", body).encode("latin-1"))
+                found = [f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"]
+                self.assertEqual(bool(found), reported, found)
+
     def test_continuation_indent_can_be_suppressed(self) -> None:
         code = ("    'Report the totals", "        Debug.Print Index, _",
                 "                Index + 1, _", "            Index + 2")
