@@ -71,9 +71,10 @@ vba-house-style/
 │   ├── marketplace.json            🛒 lets claude.ai sync the plugin from this repo
 │   └── plugin.json                 📦 name, version, description
 ├── .github/
+│   ├── dependabot.yml              🤖 weekly updates of the pinned Actions
 │   ├── labels.json                 🏷️ issue label catalogue
 │   ├── scripts/                    🔄 label sync and drift scripts
-│   └── workflows/                  ⚙️ CI, label sync, label drift, traffic
+│   └── workflows/                  ⚙️ CI, release, label sync, label drift, traffic
 ├── docs/
 │   ├── ISSUE_LABELS.md             📋 how the labels are used
 │   └── TRAFFIC.md                  📈 traffic history and the traffic App
@@ -88,7 +89,8 @@ vba-house-style/
 │   ├── test_check_vba_style.py     🧪 checker tests
 │   └── test_daily_traffic.py       🧪 traffic workflow tests
 ├── tools/
-│   └── build_plugin.py             🛠️ builds the uploadable ZIP
+│   ├── build_plugin.py             🛠️ builds the uploadable ZIP
+│   └── release_check.py            ✅ checks a tag against plugin.json and CHANGELOG
 ├── CHANGELOG.md                    📝 what changed in each version
 └── LICENSE                         ⚖️ MIT
 ```
@@ -153,9 +155,25 @@ python skills\vba-house-style\scripts\check_vba_style.py skills\vba-house-style\
    date.
 4. 🔀 Merge the task pull requests into `release/vX.Y.Z`, then integrate that
    branch into `main`.
-5. 🔄 On claude.ai, **Manage marketplaces > Check for updates** to pull the
+5. 🏷️ Tag the merge commit on `main` and push the tag (the tag stays manual):
+
+   ```powershell
+   git switch main
+   git pull
+   git tag -a v1.0.1 -m "v1.0.1"
+   git push origin v1.0.1
+   ```
+
+   The **Release** workflow checks that the tag names the version in
+   `plugin.json` and that `CHANGELOG.md` has a dated `[1.0.1]` section, builds
+   the ZIP and creates the GitHub Release `v1.0.1`, marked as latest, with
+   that section as notes and the ZIP attached. If a check fails or the
+   Release already exists, it stops and publishes nothing. To try it without
+   publishing, run **Actions > Release > Run workflow** with the tag: the
+   notes and the ZIP are uploaded as an artifact.
+6. 🔄 On claude.ai, **Manage marketplaces > Check for updates** to pull the
    new version now; only a raised version reaches users.
-6. 🆕 Open a new session: a running session keeps the version it started
+7. 🆕 Open a new session: a running session keeps the version it started
    with.
 
 ### ☁️ One-time setup on claude.ai
@@ -172,9 +190,10 @@ version.
 python tools\build_plugin.py
 ```
 
-It writes `dist\vba-house-style-plugin-<version>.zip`; the latest **CI** run
-on `main` has the same ZIP as the artifact `vba-house-style-plugin`. Upload it
-under **Plugins > Add > Upload plugin**.
+It writes `dist\vba-house-style-plugin-<version>.zip`; each GitHub Release
+has the same ZIP attached, and the latest **CI** run on `main` has it as the
+artifact `vba-house-style-plugin`. Upload it under **Plugins > Add > Upload
+plugin**.
 
 ## 💻 Local-only install
 

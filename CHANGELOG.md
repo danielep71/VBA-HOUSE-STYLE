@@ -40,6 +40,23 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   variables, locals of `Static` procedures, parameters, the function's
   return value, `For Each` counters and variables never set are not
   checked.
+- Release workflow (#47): pushing a tag `vX.Y.Z` runs
+  `.github/workflows/release.yml`. `tools/release_check.py` checks that the
+  tag names the `plugin.json` version and that `CHANGELOG.md` has one dated
+  `[X.Y.Z]` section; the job builds the ZIP and creates the GitHub Release,
+  marked as latest, with that section as notes and the ZIP attached. It
+  stops without changes when a check fails or the Release exists. Only the
+  publish job has `contents: write`. A pull request that changes the
+  workflow or the script, and a manual dispatch, run a dry run that uploads
+  the notes and the ZIP as an artifact. CI runs the script's self-tests.
+  README lists the release steps; the tag stays manual.
+- `.github/dependabot.yml` (#47): weekly update PRs for the Actions, grouped
+  and labelled `ci`.
+
+### Changed
+
+- CI pins every Action to a commit SHA, like the other workflows, and checks
+  out without persisted credentials (#47).
 
 ## [1.7.0] - 2026-12-10
 
