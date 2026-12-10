@@ -5,6 +5,16 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+
+- Checker: `--format github` prints each finding as a GitHub Actions
+  annotation (#37): `::error` for ERROR and `::warning` for WARN, with
+  `file=` (forward slashes), `line=` when the finding has one and
+  `title=vba-house-style`; message and properties are escaped as the
+  workflow-command syntax requires. The default `--format text` output, the
+  `N error(s)` summary and the exit code are unchanged. README shows a
+  workflow step that runs the checker on a VBA repository.
+
 ### Changed
 
 - CI: the unit tests and the style check of the worked example now run on

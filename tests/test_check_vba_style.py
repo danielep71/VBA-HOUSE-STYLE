@@ -5,7 +5,9 @@ Run from the repository root:
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -1166,6 +1168,72 @@ class CheckerTest(unittest.TestCase):
         fixed = cvs.fix(designer + code)
         self.assertTrue(fixed.startswith(designer))
         self.assertTrue(fixed.endswith(b"Option Explicit\r\n"))
+
+    # --format github.
+    def run_main(self, *argv: str) -> tuple[int, list[str]]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cvs.main(list(argv))
+        return code, out.getvalue().splitlines()
+
+    def test_github_format_error_and_warning(self) -> None:
+        path = Path("src") / "M_Test.bas"
+        self.assertEqual(cvs.format_finding("github", path, "ERROR", 3, "tab character"),
+                         "::error file=src/M_Test.bas,line=3,title=vba-house-style::"
+                         "tab character")
+        self.assertEqual(cvs.format_finding("github", path, "WARN", 7, "Next without the "
+                                            "counter name"),
+                         "::warning file=src/M_Test.bas,line=7,title=vba-house-style::"
+                         "Next without the counter name")
+
+    def test_github_format_file_level_finding_has_no_line(self) -> None:
+        line = cvs.format_finding("github", Path("M_Test.bas"), "ERROR", 0,
+                                  "missing Option Explicit")
+        self.assertEqual(line, "::error file=M_Test.bas,title=vba-house-style::"
+                               "missing Option Explicit")
+
+    def test_github_format_escapes_message_and_properties(self) -> None:
+        line = cvs.format_finding("github", Path("a,b") / "c%.bas", "WARN", 2,
+                                  "100% done: a, b\r\nnext")
+        self.assertEqual(line, "::warning file=a%2Cb/c%25.bas,line=2,"
+                               "title=vba-house-style::100%25 done: a, b%0D%0Anext")
+        self.assertEqual(cvs._escape_property("D:/x,y%"), "D%3A/x%2Cy%25")
+
+    def test_github_format_uses_forward_slashes(self) -> None:
+        path = Path("D:/repo/src/M_Test.bas")
+        line = cvs.format_finding("github", path, "WARN", 1, "x")
+        self.assertIn("file=D%3A/repo/src/M_Test.bas,", line)
+        self.assertNotIn("\\", line)
+
+    def test_text_format_is_unchanged(self) -> None:
+        path = Path("src") / "M_Test.bas"
+        self.assertEqual(cvs.format_finding("text", path, "WARN", 4, "msg"),
+                         f"WARN  {path}:4: msg")
+        self.assertEqual(cvs.format_finding("text", path, "ERROR", 0, "msg"),
+                         f"ERROR {path}: msg")
+
+    def test_main_github_format_keeps_summary_and_exit_code(self) -> None:
+        text = module("M_Test", []).replace("Option Explicit", "")
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(text.encode("latin-1"))
+        code, lines = self.run_main("--format", "github", str(path))
+        self.assertEqual(code, 1)
+        self.assertIn(f"::error file={path.as_posix().replace(':', '%3A')},"
+                      "title=vba-house-style::missing Option Explicit", lines)
+        self.assertEqual(lines[-1], "1 error(s)")
+        text_code, text_lines = self.run_main(str(path))
+        self.assertEqual(text_code, code)
+        self.assertEqual(len(text_lines), len(lines))
+
+    def test_main_github_format_clean_file(self) -> None:
+        code, lines = self.run_main("--format", "github",
+                                    str(SKILL / "references" / "M_Example.bas"))
+        self.assertEqual((code, lines), (0, ["0 error(s)"]))
+
+    def test_main_rejects_unknown_format(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            cvs.main(["--format", "json", "x.bas"])
+        self.assertEqual(cm.exception.code, 2)
 
 
 if __name__ == "__main__":

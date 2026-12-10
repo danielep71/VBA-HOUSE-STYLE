@@ -92,6 +92,7 @@ vba-house-style/
 ```powershell
 python skills\vba-house-style\scripts\check_vba_style.py src\          # report
 python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normalize, then report
+python skills\vba-house-style\scripts\check_vba_style.py --format github src\  # GitHub annotations
 ```
 
 | Level | Flags |
@@ -101,6 +102,24 @@ python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normali
 
 `--fix` touches whitespace and line endings only, never code, and skips the
 `.frm` designer block. The exit code is `1` while any error remains.
+
+`--format github` prints each finding as a GitHub Actions annotation
+(`::error` for ERROR, `::warning` for WARN), so findings show on the lines of
+a pull request; the `N error(s)` summary and the exit code are unchanged. A
+workflow step for a VBA repository, pinned to a release of this one:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/checkout@v4
+  with:
+    repository: danielep71/VBA-HOUSE-STYLE
+    ref: v1.7.0
+    path: .vba-house-style
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- run: python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github src
+```
 
 Tests (standard library only); CI runs the same command, plus a style check of
 `M_Example.bas`, which must stay clean, on both Ubuntu and Windows:

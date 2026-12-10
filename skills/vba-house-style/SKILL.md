@@ -43,7 +43,9 @@ ones.
    section 6: `DECLARE` starting with the right `PROC_NAME`, `On Error GoTo`
    in `INITIALIZE`, the error label at column 0, the section order, and the
    clean exit in `EXIT PROCEDURE` before the label. One-line procedures and
-   compact `Private` procedures are exempt.
+   compact `Private` procedures are exempt. In a GitHub Actions workflow add
+   `--format github`: each finding becomes an `::error` / `::warning`
+   annotation on the line it names; the exit code does not change.
 3. Reformat by hand following the rules below. Formatting is **behavior
    preserving**: never rename public members, change signatures, reorder
    `Attribute` lines, alter string literals, or change logic. If a rule would
