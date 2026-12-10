@@ -2,7 +2,8 @@
 """Check (and optionally fix) the mechanical parts of the VBA house style.
 
 Usage:
-    python check_vba_style.py [--fix] [--max-line N] PATH [PATH ...]
+    python check_vba_style.py [--fix] [--max-line N] [--format {text,github}]
+                              PATH [PATH ...]
 
 PATH may be a .bas/.cls/.frm file or a folder (searched recursively).
 
@@ -11,7 +12,9 @@ Report mode lists findings and exits 1 when any ERROR is found.
 CRLF, a final CRLF, trailing whitespace, and leading tabs (4 spaces each).
 The .frm designer block (VERSION ... up to the first Attribute line) is
 never touched. Bytes are round-tripped as latin-1, so the Windows code page
-of the export is preserved. Standard library only.
+of the export is preserved. --format github prints each finding as a GitHub
+Actions annotation (::error / ::warning) instead of a plain line; the exit
+code is the same in both formats. Standard library only.
 """
 from __future__ import annotations
 
@@ -1074,11 +1077,36 @@ def collect(paths: list[str]) -> list[Path]:
     return files
 
 
+def _escape_data(text: str) -> str:
+    """Escape a workflow-command message (GitHub Actions)."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def _escape_property(text: str) -> str:
+    """Escape a workflow-command property value (GitHub Actions)."""
+    return _escape_data(text).replace(":", "%3A").replace(",", "%2C")
+
+
+def format_finding(fmt: str, path: Path, level: str, line_no: int, msg: str) -> str:
+    """One output line for a finding, in the text or GitHub annotation format."""
+    if fmt == "github":
+        command = "error" if level == "ERROR" else "warning"
+        props = [f"file={_escape_property(path.as_posix())}"]
+        if line_no:
+            props.append(f"line={line_no}")
+        props.append("title=vba-house-style")
+        return f"::{command} {','.join(props)}::{_escape_data(msg)}"
+    where = f"{path}:{line_no}" if line_no else str(path)
+    return f"{level:5} {where}: {msg}"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--fix", action="store_true", help="normalize whitespace and CRLF in place")
     ap.add_argument("--max-line", type=int, default=120, help="warn above this length (0 = off)")
+    ap.add_argument("--format", choices=("text", "github"), default="text",
+                    help="output format: plain lines or GitHub Actions annotations")
     args = ap.parse_args(argv)
 
     errors = 0
@@ -1091,8 +1119,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"fixed: {path}")
         for level, line_no, msg in check(path, args.max_line):
             errors += level == "ERROR"
-            where = f"{path}:{line_no}" if line_no else str(path)
-            print(f"{level:5} {where}: {msg}")
+            print(format_finding(args.format, path, level, line_no, msg))
     print(f"{errors} error(s)")
     return 1 if errors else 0
 
