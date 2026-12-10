@@ -1126,6 +1126,17 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(self.released(
             dims, code, signature="Public Function M_Test_Get() As Collection"), [])
 
+    def test_locals_of_a_static_procedure_are_silent(self) -> None:
+        code = ("DO WORK", ["    'Build the cache once",
+                            "        If Cache Is Nothing Then Set Cache = New Collection"])
+        for signature in ("Public Static Sub M_Test_Run()",
+                          "Private Static Function M_Test_Get() As Long",
+                          "Static Sub M_Test_Run()"):
+            with self.subTest(signature=signature):
+                self.assertEqual(self.released(["    Dim Cache As Object"], code,
+                                               signature=signature), [])
+        self.assertTrue(self.released(["    Dim Cache As Object"], code))
+
     def test_several_names_in_one_dim(self) -> None:
         code = ("DO WORK", ["    'Open two books", "        Set First = Workbooks.Add",
                             "        Set Second = Workbooks.Add"])

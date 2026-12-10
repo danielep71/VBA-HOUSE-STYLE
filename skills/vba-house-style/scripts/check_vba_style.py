@@ -33,7 +33,8 @@ FIELDS = ["PURPOSE", "WHY THIS EXISTS", "INPUTS", "RETURNS", "BEHAVIOR",
 PROC_RE = re.compile(
     r"^(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
     r"(Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", re.I)
-END_RE = re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
+STATIC_PROC_RE = re.compile(r"^(?:(?:Public|Private|Friend)\s+)?Static\s+", re.I)
+END_RE =re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
 BANNER_RE = re.compile(r"^'[-=]{5,}\s*$")
 LABEL_RE = re.compile(r"' [A-Z][A-Z /]+")
 # Header field text starts three spaces after the apostrophe (SKILL.md
@@ -641,7 +642,8 @@ def release_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     procedure has none, on a line after its last such assignment. Static and
     module-level variables, parameters, the function's own name and
     variables never assigned with Set (For Each counters, New-declared
-    objects) are not checked."""
+    objects) are not checked; check() skips Static procedures, whose locals
+    all keep their values between calls."""
     sections = body_sections(lines, first, last)
     exit_at = next((at for title, at in sections if title == "EXIT PROCEDURE"), None)
     exit_stop = next((at for _, at in sections if exit_at is not None and at > exit_at), last)
@@ -1025,8 +1027,10 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
         for line_no, rule, msg in handler_problems(lines, stmts, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
-        for line_no, rule, msg in release_problems(lines, stmts, first, end):
-            add("WARN", line_no, rule, f"{name}: {msg}")
+        # Every local of a Static procedure keeps its value between calls.
+        if not STATIC_PROC_RE.match(sig_code):
+            for line_no, rule, msg in release_problems(lines, stmts, first, end):
+                add("WARN", line_no, rule, f"{name}: {msg}")
         if not compact and body > TRIVIAL_MAX:
             kind = m.group(1).split()[0].capitalize()
             for line_no, rule, msg in body_problems(lines, stmts, first, end,

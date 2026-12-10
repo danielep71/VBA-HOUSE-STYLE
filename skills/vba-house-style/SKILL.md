@@ -355,9 +355,10 @@ continued over several lines.
   `EXIT PROCEDURE` section or, in a procedure without that section, after
   its last `Set`. A release only in the error handler does not count when
   `EXIT PROCEDURE` exists. The rule reads where the release is written, not
-  which paths reach it. `Static` and module-level variables, parameters,
-  `Set <FunctionName> =`, `For Each` counters and variables never assigned
-  with `Set` are not checked.
+  which paths reach it. `Static` and module-level variables, every local of
+  a `Static Sub` or `Static Function`, parameters, `Set <FunctionName> =`,
+  `For Each` counters and variables never assigned with `Set` are not
+  checked.
 - `Select Case` with `Case Else` whenever unexpected values matter. The
   checker reports every `Select Case` without one (nested blocks are matched
   to their own `End Select`); add `Case Else` or name the exception.
