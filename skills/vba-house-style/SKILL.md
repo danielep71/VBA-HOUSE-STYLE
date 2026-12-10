@@ -341,7 +341,7 @@ Capture `Err` before any other call; raise custom errors as
 
 ## Rule IDs and suppression
 
-Every finding names its rule: `WARN  src\M_X.bas:12: [nextCounter] Next
+Every finding names its rule: `WARN  src\M_X.bas:12: [NextCounter] Next
 without the counter name` (with `--format github`, the annotation title is
 `vba-house-style/<rule>`). A WARN finding can be dropped in two ways; ERROR
 findings never are.
@@ -351,12 +351,12 @@ findings never are.
   ERROR rule stops the checker with exit code 2.
 - A trailing comment that ends in `style-ignore: RULE[, RULE]` drops the
   named rules on that code line only, for a deliberate exception:
-  `Dim strLegacy As String ' style-ignore: localName`. The directive works
+  `Dim strLegacy As String ' style-ignore: LocalName`. The directive works
   only at the end of a line that holds code (not on comment lines, so header
   and banner findings need `--ignore`), and it must name the rule exactly.
   Put it on the line the finding reports (for a statement continued with
   ` _`, on its last line); for a finding that stands for a
-  group (`indent`, `blankSection`, "N more"), that is the first offender,
+  group (`Indent`, `BlankSection`, "N more"), that is the first offender,
   and the whole group is dropped. The directive does not count toward the
   line length, and a trailing comment that is only a directive does not
   count for declaration alignment.
@@ -366,52 +366,52 @@ not a way to silence the checker.
 
 | Rule | Level | Reports |
 |---|---|---|
-| `crlf` | ERROR | line endings are not all CRLF |
-| `finalCrlf` | ERROR | file does not end with CRLF |
-| `vbName` | ERROR | VB_Name does not match the file name |
-| `optionExplicit` | ERROR | missing Option Explicit |
-| `tab` | ERROR | tab character |
-| `trailingSpace` | ERROR | trailing whitespace |
-| `bannerWidth` | ERROR | banner line not 79 characters |
-| `lineLength` | WARN | line longer than --max-line |
-| `componentHeader` | WARN | no ' MODULE: / ' CLASS: component header |
-| `headerMissing` | WARN | header fields missing |
-| `headerOrder` | WARN | header fields out of order |
-| `headerExtra` | WARN | extra header section not before UPDATED |
-| `fieldIndent` | WARN | header field text not at 3 spaces |
-| `updatedDate` | WARN | UPDATED not a real YYYY-MM-DD date |
-| `returnsSub` | WARN | RETURNS of a Sub not Nothing |
-| `inputsComponent` | WARN | component INPUTS not None at module / class level |
-| `inputsSignature` | WARN | procedure INPUTS not matching the signature |
-| `titleCase` | WARN | procedure title not UPPERCASE |
-| `titleCenter` | WARN | procedure title not centered |
-| `labelIndent` | WARN | section label not one space after the apostrophe |
-| `labelCase` | WARN | section label not UPPERCASE |
-| `labelBanner` | WARN | section label without its opening or closing banner line |
-| `blankProcedures` | WARN | blank lines after the previous End not 1 |
-| `blankSection` | WARN | blank lines around a section banner |
-| `blankSignature` | WARN | blank lines after the signature |
-| `blankEnd` | WARN | blank lines before End not 1 |
-| `blankGroup` | WARN | blank lines around a group banner block |
-| `sectionOrder` | WARN | body sections out of order |
-| `procName` | WARN | DECLARE not starting with the right Const PROC_NAME |
-| `declareMissing` | WARN | no DECLARE section for local variables or error handler |
-| `onErrorInit` | WARN | first On Error GoTo outside INITIALIZE |
-| `errorLabel` | WARN | error label not found or not at column 0 |
-| `exitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
-| `indent` | WARN | statement or intent comment out of indentation |
-| `align` | WARN | As or trailing comment not aligned in a declaration group |
-| `constCase` | WARN | module-level constant not UPPER_SNAKE_CASE |
-| `localName` | WARN | local variable with a Hungarian prefix or not PascalCase |
-| `caseElse` | WARN | Select Case without Case Else |
-| `nextCounter` | WARN | Next without the counter name |
-| `separator` | WARN | statement separator ':' |
-| `compareMode` | WARN | InStr / StrComp without a compare mode |
-| `nullString` | WARN | "" instead of vbNullString |
-| `paramByVal` | WARN | parameter without ByVal or ByRef |
-| `paramType` | WARN | parameter without As type |
-| `returnType` | WARN | Function or Property Get without As type |
-| `scope` | WARN | procedure without Public, Private or Friend |
+| `CrLf` | ERROR | line endings are not all CRLF |
+| `FinalCrLf` | ERROR | file does not end with CRLF |
+| `VbName` | ERROR | VB_Name does not match the file name |
+| `OptionExplicit` | ERROR | missing Option Explicit |
+| `Tab` | ERROR | tab character |
+| `TrailingSpace` | ERROR | trailing whitespace |
+| `BannerWidth` | ERROR | banner line not 79 characters |
+| `LineLength` | WARN | line longer than --max-line |
+| `ComponentHeader` | WARN | no ' MODULE: / ' CLASS: component header |
+| `HeaderMissing` | WARN | header fields missing |
+| `HeaderOrder` | WARN | header fields out of order |
+| `HeaderExtra` | WARN | extra header section not before UPDATED |
+| `FieldIndent` | WARN | header field text not at 3 spaces |
+| `UpdatedDate` | WARN | UPDATED not a real YYYY-MM-DD date |
+| `ReturnsSub` | WARN | RETURNS of a Sub not Nothing |
+| `InputsComponent` | WARN | component INPUTS not None at module / class level |
+| `InputsSignature` | WARN | procedure INPUTS not matching the signature |
+| `TitleCase` | WARN | procedure title not UPPERCASE |
+| `TitleCenter` | WARN | procedure title not centered |
+| `LabelIndent` | WARN | section label not one space after the apostrophe |
+| `LabelCase` | WARN | section label not UPPERCASE |
+| `LabelBanner` | WARN | section label without its opening or closing banner line |
+| `BlankProcedures` | WARN | blank lines after the previous End not 1 |
+| `BlankSection` | WARN | blank lines around a section banner |
+| `BlankSignature` | WARN | blank lines after the signature |
+| `BlankEnd` | WARN | blank lines before End not 1 |
+| `BlankGroup` | WARN | blank lines around a group banner block |
+| `SectionOrder` | WARN | body sections out of order |
+| `ProcName` | WARN | DECLARE not starting with the right Const PROC_NAME |
+| `DeclareMissing` | WARN | no DECLARE section for local variables or error handler |
+| `OnErrorInit` | WARN | first On Error GoTo outside INITIALIZE |
+| `ErrorLabel` | WARN | error label not found or not at column 0 |
+| `ExitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
+| `Indent` | WARN | statement or intent comment out of indentation |
+| `Align` | WARN | As or trailing comment not aligned in a declaration group |
+| `ConstCase` | WARN | module-level constant not UPPER_SNAKE_CASE |
+| `LocalName` | WARN | local variable with a Hungarian prefix or not PascalCase |
+| `CaseElse` | WARN | Select Case without Case Else |
+| `NextCounter` | WARN | Next without the counter name |
+| `Separator` | WARN | statement separator ':' |
+| `CompareMode` | WARN | InStr / StrComp without a compare mode |
+| `NullString` | WARN | "" instead of vbNullString |
+| `ParamByVal` | WARN | parameter without ByVal or ByRef |
+| `ParamType` | WARN | parameter without As type |
+| `ReturnType` | WARN | Function or Property Get without As type |
+| `Scope` | WARN | procedure without Public, Private or Friend |
 
 ## What not to do
 

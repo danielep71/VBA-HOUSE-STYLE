@@ -15,7 +15,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   code are the same in both formats. README shows a workflow step that runs
   the checker on a VBA repository.
 - Checker: rule IDs and suppression of WARN findings (#38). Every finding
-  names one of 46 camelCase rules, listed in `SKILL.md`. `--ignore
+  names one of 46 PascalCase rules, listed in `SKILL.md`. `--ignore
   RULE[,RULE...]` (repeatable) drops WARN findings of those rules; an
   unknown or ERROR rule exits with code 2. A trailing comment that ends in
   `style-ignore: RULE[, RULE]` drops them on that code line; the directive
@@ -26,7 +26,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 ### Changed
 
 - Checker output (behavior change, #38): each text line shows the rule
-  after the location (`WARN  path:12: [nextCounter] ...`), and the
+  after the location (`WARN  path:12: [NextCounter] ...`), and the
   `--format github` title is `vba-house-style/<rule>`. A script that parses
   the text output must allow for the `[rule]` field.
 - CI: the unit tests and the style check of the worked example now run on
