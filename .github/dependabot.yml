@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned Actions of every workflow up to date. There are no
+  # other dependency manifests in this repository.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - ci
+    groups:
+      actions:
+        patterns:
+          - "*"
