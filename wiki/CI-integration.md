@@ -127,13 +127,15 @@ last step with these:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMR "origin/$BASE_REF...HEAD" -- '*.bas' '*.cls' '*.frm')
+          mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=ACMR "origin/$BASE_REF...HEAD" -- '*.bas' '*.cls' '*.frm')
           if [ ${#files[@]} -eq 0 ]; then echo "No VBA file changed"; exit 0; fi
           python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github "${files[@]}"
 ```
 
 - `fetch-depth: 0` fetches the base branch, so `git diff` can compare.
 - The base branch name goes through `env`, never straight into the script.
+- `-z` and `mapfile -d ''` keep file names as they are: without them Git
+  quotes a name with accents (`M_Résumé.bas`) and the checker skips it.
 - With no VBA file changed, the step passes without calling the checker,
   which needs at least one path.
 
