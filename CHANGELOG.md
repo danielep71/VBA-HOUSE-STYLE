@@ -9,13 +9,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ### Added
 
-- Daily traffic export (#52): `.github/workflows/daily-traffic.yml`, the
-  same workflow as K-SACCR, keeps the traffic history beyond GitHub's 14
-  days. It reads the traffic API with a short-lived token of the traffic
-  GitHub App (`analytics` environment, `Administration: read`), appends CSV
-  snapshots and shields.io badge files to the orphan `traffic-history`
-  branch, and opens a **P3** alert issue on a views spike, a new star or
-  fork, or a new referrer. Tests run its embedded scripts against fixtures;
+- Daily traffic export (#52): `.github/workflows/daily-traffic.yml` keeps
+  the traffic history beyond GitHub's 14 days. It reads the traffic API
+  with a short-lived token of the traffic GitHub App (`analytics`
+  environment, `Administration: read`), appends CSV snapshots and
+  shields.io badge files to the orphan `traffic-history` branch, and opens
+  a **P3** alert issue on a views spike, a new star or fork, or a new
+  referrer. Tests run its embedded scripts against fixtures;
   `docs/TRAFFIC.md` covers the App setup and key rotation; the README shows
   the clones, visitors and visits badges.
 - Checker: two WARN rules for the error handling pattern (#44).
