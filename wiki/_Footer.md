@@ -1,0 +1,1 @@
+<sub>📄 [README](https://github.com/danielep71/VBA-HOUSE-STYLE#readme) · 📘 [SKILL.md](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/SKILL.md) · 🐞 [Issues](https://github.com/danielep71/VBA-HOUSE-STYLE/issues) · ⚖️ MIT licensed</sub>

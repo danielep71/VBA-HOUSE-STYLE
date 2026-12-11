@@ -52,6 +52,14 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   README lists the release steps; the tag stays manual.
 - `.github/dependabot.yml` (#47): weekly update PRs for the Actions, grouped
   and labelled `ci`.
+- Wiki pages (#50), kept in `wiki/` as their reviewed source and published
+  by hand to the repository wiki: Home, Installation, Before and after (a messy routine and
+  the same routine in the house style, both run through the checker),
+  Checker, CI integration (workflow, failing on warnings, checking only the
+  changed files, adopting the style on legacy code one rule at a time), FAQ
+  and Release process, with a sidebar and a footer. They link to the README
+  and `SKILL.md` instead of copying the rule table. The README links to the
+  wiki and lists publishing it as the last release step.
 
 ### Changed
 
