@@ -2,9 +2,11 @@
 
 # 🎨 VBA-HOUSE-STYLE
 
+<img src="assets/readme-banner.jpg" alt="VBA House Style — aligned VBA declarations in M_Example.bas" width="100%">
+
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v1.7.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v1.8.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -138,7 +140,7 @@ repository, with the checker pinned to a release of this one:
 - uses: actions/checkout@v7
   with:
     repository: danielep71/VBA-HOUSE-STYLE
-    ref: v1.7.0
+    ref: v1.8.0
     path: .vba-house-style
 - uses: actions/setup-python@v7
   with:
@@ -217,12 +219,12 @@ vba-house-style/
 │   ├── labels.json                 🏷️ issue label catalogue
 │   ├── scripts/                    🔄 label sync and drift scripts
 │   └── workflows/                  ⚙️ CI, release, label sync, label drift, traffic
+├── assets/
+│   ├── readme-banner.jpg           🖼️ banner at the top of this file
+│   └── social-preview.jpg          🖼️ social preview, uploaded in Settings
 ├── docs/
 │   ├── ISSUE_LABELS.md             📋 how the labels are used
-│   ├── SOCIAL_PREVIEW.md           🖼️ how to render and upload the social preview
-│   ├── TRAFFIC.md                  📈 traffic history and the traffic App
-│   ├── social-preview.png          🖼️ the image uploaded in Settings
-│   └── social-preview.svg          🖼️ its source
+│   └── TRAFFIC.md                  📈 traffic history and the traffic App
 ├── skills/
 │   └── vba-house-style/
 │       ├── SKILL.md                📘 the rules and the workflow
