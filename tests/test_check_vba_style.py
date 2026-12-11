@@ -513,6 +513,41 @@ class CheckerTest(unittest.TestCase):
                                 '        Err.Raise Err.Number, SRC, Description:="Run failed"')
         self.assertFinding(findings, "Err.Raise source is SRC")
 
+    def test_conditional_branches_are_read_one_at_a_time(self) -> None:
+        capture = ["    'Capture the error number", "        ErrorNumber = Err.Number"]
+        cleanup = ["    'Suppress cleanup errors", "        On Error Resume Next"]
+        findings = self.handler("#If VBA7 Then", *capture, *cleanup, "#Else",
+                                *capture, *cleanup, "#End If")
+        self.assertNoFinding(findings, "Err")
+        findings = self.handler("#If VBA7 Then", *capture, *cleanup,
+                                "#ElseIf Win64 Then", *capture, "#Else", *capture,
+                                "#End If", "    'Raise a descriptive error",
+                                "        Err.Raise ErrorNumber, PROC_NAME, \"Run failed\"")
+        self.assertNoFinding(findings, "Err")
+
+    def test_conditional_branch_out_of_pattern_warns(self) -> None:
+        capture = ["    'Capture the error number", "        ErrorNumber = Err.Number"]
+        cleanup = ["    'Suppress cleanup errors", "        On Error Resume Next"]
+        findings = self.handler("#If VBA7 Then", *cleanup, *capture, "#Else",
+                                *capture, *cleanup, "#End If")
+        # Only the #If branch breaks the rule: one finding, on its first line.
+        self.assertEqual([f for f in findings if "does not read Err" in f],
+                         [f for f in findings if "first statement after ErrorHandler" in f])
+        self.assertEqual(len([f for f in findings if "does not read Err" in f]), 1)
+        # An #If without #Else can be skipped: cleanup then a later capture.
+        findings = self.handler(*capture, "#If VBA7 Then", *cleanup, "#End If",
+                                "    'Capture the error description",
+                                "        ErrorDescription = Err.Description")
+        self.assertFinding(findings, "statement before the last Err capture")
+
+    def test_unbalanced_conditional_handler_is_silent(self) -> None:
+        capture = ["    'Capture the error number", "        ErrorNumber = Err.Number"]
+        cleanup = ["    'Suppress cleanup errors", "        On Error Resume Next"]
+        for code in ((*cleanup, *capture, "#Else", *capture),
+                     ("#If VBA7 Then", *cleanup, *capture)):
+            with self.subTest(code=code[0]):
+                self.assertNoFinding(self.handler(*code), "Err capture")
+
     def test_continued_raise_reads_the_source(self) -> None:
         findings = self.handler("    'Raise a descriptive error",
                                 "        Err.Raise Err.Number, _",
@@ -1040,6 +1075,21 @@ class CheckerTest(unittest.TestCase):
                 "                         () As Long"]
         path.write_bytes(module("M_Test", body).encode("latin-1"))
         self.assertFalse([f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"])
+
+    def test_lines_continuing_a_comment_are_silent(self) -> None:
+        inside = ("        Debug.Print 1, _", "                2")
+        for comment in ("    'Disabled example _", "    Rem Disabled example _",
+                        "        Debug.Print 0 ' a trailing comment _"):
+            with self.subTest(comment=comment):
+                self.assertEqual(self.continued("    'Report a value", comment, *inside), [])
+        self.assertEqual(self.continued("    'Report a value", "        Debug.Print 0, _",
+                                        "            1 ' a trailing comment _", *inside), [])
+
+    def test_continuation_after_a_continued_comment_warns(self) -> None:
+        found = self.continued("    'Disabled example _", "    still the comment",
+                               "        Debug.Print Index, _", "                Index + 1")
+        self.assertEqual(found, [(self.code_at + 3, "M_Test_Run: continuation line "
+                                  "indented 16 spaces, expected 12")])
 
     def test_procedure_wrapped_in_conditional_compilation_is_silent(self) -> None:
         path = self.dir / "M_Test.bas"

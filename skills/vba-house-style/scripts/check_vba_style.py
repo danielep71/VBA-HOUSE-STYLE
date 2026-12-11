@@ -577,8 +577,10 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     label of the first On Error GoTo are read at the handler's own level; a
     nested block counts as one statement, by its opening line. The first must
     read Err, and every statement before the last one that reads Err (inside
-    a block too) must read it as well. A handler that cannot be read (blocks
-    that do not balance, a line that cannot be classified) is not reported.
+    a block too) must read it as well. Each way through the #If ... #End If
+    branches of the handler is read on its own, as the compiler sees it. A
+    handler that cannot be read (blocks that do not balance, a line that
+    cannot be classified, more than CC_VARIANTS ways) is not reported.
 
     RaiseSource: in a procedure that declares PROC_NAME, the source argument
     of each Err.Raise (second positional, or Source:=) must be PROC_NAME."""
@@ -591,36 +593,15 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
         label_at = next((i for i, c in stmts if handler < i < stop
                          and (m := LABEL_AT_RE.match(c))
                          and m.group(2).lower() == goto.lower()), None)
-        units: list[list] = []          # [line index, opener reads Err, block reads Err]
-        stack: list[str] = []
-        readable = label_at is not None
-        for i, c in stmts if readable else []:
-            if not label_at <= i < stop:
-                continue
-            code = c[LABEL_AT_RE.match(c).end():] if i == label_at else c
-            code = code.strip()
-            if not code or code.startswith("#") or LABEL_LINE_RE.match(code):
-                continue
-            outer = not stack
-            if block_step(code, stack) is None:
-                readable = False
-                break
-            reads = ERR_READ_RE.search(code) is not None
-            if outer:
-                units.append([i, reads, reads])
-            elif units:
-                units[-1][2] = units[-1][2] or reads
-        if readable and not stack and units:
-            if not units[0][1]:
-                out.append((units[0][0] + 1, "ErrorCapture",
-                            f"first statement after {goto}: does not read Err"))
-            else:
-                last_read = max(n for n, unit in enumerate(units) if unit[2])
-                bad = next((unit for unit in units[:last_read] if not unit[1]), None)
-                if bad is not None:
-                    out.append((bad[0] + 1, "ErrorCapture",
-                                "statement before the last Err capture "
-                                f"(line {units[last_read][0] + 1}) does not read Err"))
+        body = []
+        for i, c in stmts if label_at is not None else []:
+            if label_at <= i < stop:
+                code = c[LABEL_AT_RE.match(c).end():] if i == label_at else c
+                body.append((i, code.strip()))
+        for variant in conditional_variants(body) or []:
+            for found in capture_problems(variant, goto):
+                if found not in out:
+                    out.append(found)
     if any(PROC_NAME_DECL_RE.match(c) for _, c in stmts):
         for i, c in stmts:
             for m in ERR_RAISE_RE.finditer(c):
@@ -630,6 +611,80 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
                             if source.startswith('"') else f"source is {source}")
                     out.append((i + 1, "RaiseSource", f"Err.Raise {what}, expected PROC_NAME"))
     return out
+
+
+CC_VARIANTS = 64
+CC_ELSE_RE = re.compile(r"#\s*Else(If\b|\s*$)", re.I)
+
+
+def conditional_variants(items: list[tuple[int, str]]) -> list[list[tuple[int, str]]] | None:
+    """The ways through the #If ... #ElseIf ... #Else ... #End If branches of
+    items, (line index, code) pairs, each without the directive lines; an #If
+    without #Else can also skip all its branches. None when the directives do
+    not balance or there are more than CC_VARIANTS ways."""
+    pos = 0
+
+    def seq(top: bool) -> list[list[tuple[int, str]]] | None:
+        nonlocal pos
+        ways: list[list[tuple[int, str]]] = [[]]
+        while pos < len(items):
+            code = items[pos][1]
+            if CC_ELSE_RE.match(code) or CC_END_IF_RE.match(code):
+                return None if top else ways
+            pos += 1
+            if not CC_IF_RE.match(code):
+                if not code.startswith("#"):
+                    ways = [w + [items[pos - 1]] for w in ways]
+                continue
+            branches: list[list[tuple[int, str]]] = []
+            has_else = False
+            while True:
+                inner = seq(False)
+                if inner is None or pos >= len(items):
+                    return None
+                branches += inner
+                code = items[pos][1]
+                pos += 1
+                if CC_END_IF_RE.match(code):
+                    break
+                has_else = has_else or not re.match(r"#\s*ElseIf\b", code, re.I)
+            if not has_else:
+                branches.append([])
+            ways = [w + b for w in ways for b in branches]
+            if len(ways) > CC_VARIANTS:
+                return None
+        return ways if top else None
+
+    return seq(True)
+
+
+def capture_problems(body: list[tuple[int, str]], goto: str) -> list[tuple[int, str, str]]:
+    """ErrorCapture findings for one way through the statements of an error
+    handler, (line index, code) pairs after its label (see handler_problems)."""
+    units: list[list] = []          # [line index, opener reads Err, block reads Err]
+    stack: list[str] = []
+    for i, code in body:
+        if not code or LABEL_LINE_RE.match(code):
+            continue
+        outer = not stack
+        if block_step(code, stack) is None:
+            return []
+        reads = ERR_READ_RE.search(code) is not None
+        if outer:
+            units.append([i, reads, reads])
+        elif units:
+            units[-1][2] = units[-1][2] or reads
+    if stack or not units:
+        return []
+    if not units[0][1]:
+        return [(units[0][0] + 1, "ErrorCapture",
+                 f"first statement after {goto}: does not read Err")]
+    last_read = max(n for n, unit in enumerate(units) if unit[2])
+    bad = next((unit for unit in units[:last_read] if not unit[1]), None)
+    if bad is None:
+        return []
+    return [(bad[0] + 1, "ErrorCapture", "statement before the last Err capture "
+             f"(line {units[last_read][0] + 1}) does not read Err")]
 
 
 def release_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
@@ -831,7 +886,8 @@ def continuation_problems(lines: list[str], first: int, last: int,
     lines are not all indented 4 more than the first line of the statement
     (SKILL.md section 7), as (line number, rule, message). One finding per
     statement, on its first wrong continuation line. A comment ending in " _"
-    is not a statement, and statements inside #If ... #End If or with a tab
+    is not a statement, nor is any line it continues (VBA reads them as
+    comment), and statements inside #If ... #End If or with a tab
     in their indentation are not checked; conditional is the number of #If
     regions already open at lines[first] (a procedure wrapped in #If)."""
     out: list[tuple[int, str, str]] = []
@@ -841,6 +897,10 @@ def continuation_problems(lines: list[str], first: int, last: int,
         stop = n
         while code_view(tokenize(lines[stop])).endswith(" _") and stop + 1 < last:
             stop += 1
+        end = stop
+        if any(kind == COMMENT for kind, _ in tokenize(lines[end])):
+            while lines[end].rstrip().endswith(" _") and end + 1 < last:
+                end += 1
         if code.startswith("#"):
             if CC_IF_RE.match(code):
                 conditional += 1
@@ -855,7 +915,7 @@ def continuation_problems(lines: list[str], first: int, last: int,
                     out.append((n + wrong + 1, "ContinuationIndent",
                                 f"continuation line indented {leads[wrong]} spaces, "
                                 f"expected {want}"))
-        n = stop + 1
+        n = end + 1
     return out
 
 

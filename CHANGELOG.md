@@ -5,6 +5,16 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Checker: two WARN false positives found by review after the 1.8.0 merges
+  (#66). `ErrorCapture` reads a handler with `#If` ... `#End If` once for
+  each way through its branches, so branches that each capture `Err` and
+  then run `On Error` are no longer reported; a branch out of the pattern
+  still is. `ContinuationIndent` treats every line continued from a comment
+  ending in ` _` as comment, so a continued statement written inside such a
+  comment is no longer reported.
+
 ## [1.8.0] - 2026-12-11
 
 ### Added
