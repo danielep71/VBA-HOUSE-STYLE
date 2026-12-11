@@ -88,6 +88,31 @@ the version in `plugin.json`.
 3. Check the [Releases page](https://github.com/danielep71/VBA-HOUSE-STYLE/releases):
    the new Release is **Latest** and has the ZIP attached.
 
+## 📚 Publish the wiki
+
+The wiki pages live in [`wiki/`](https://github.com/danielep71/VBA-HOUSE-STYLE/tree/main/wiki)
+and change through pull requests like everything else. The wiki itself is a
+separate Git repository, so publish by hand when `wiki/` changed. From a
+clone of this repository, on `main`:
+
+```powershell
+git switch main
+git pull
+$wiki = Join-Path $env:TEMP 'VBA-HOUSE-STYLE.wiki'
+if (Test-Path $wiki) { Remove-Item $wiki -Recurse -Force }
+git clone https://github.com/danielep71/VBA-HOUSE-STYLE.wiki.git $wiki
+Copy-Item .\wiki\*.md $wiki -Force
+Set-Location $wiki
+git add -A
+git status
+git commit -m "Publish the wiki pages"
+git push
+```
+
+`git status` shows what changes; if it shows nothing, there is nothing to
+publish. Edit the pages in `wiki/`, never on the wiki site: the next
+publication overwrites edits made there.
+
 ## 🤖 Keeping the Actions current
 
 Every Action in the workflows is pinned to a commit SHA, with the version in

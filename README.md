@@ -19,6 +19,7 @@
 [📦 Install](#-install) ·
 [📁 Layout](#-layout) ·
 [🚀 Release](#-release-a-new-version) ·
+[📚 Wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki) ·
 [📝 Changelog](CHANGELOG.md) ·
 [🏷️ Issue labels](docs/ISSUE_LABELS.md) ·
 [📈 Traffic](docs/TRAFFIC.md)
@@ -35,6 +36,10 @@ under version control. It has two parts:
 - the **checker** ([`check_vba_style.py`](skills/vba-house-style/scripts/check_vba_style.py)),
   a standalone Python script that reports what breaks the style, locally or
   in CI, with or without Claude.
+
+Longer guides are in the [wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki): a routine before and after
+formatting, the checker in detail, CI setup, adopting the style on legacy
+code, and a FAQ.
 
 ## ⚡ Quick start
 
@@ -228,6 +233,7 @@ vba-house-style/
 ├── tools/
 │   ├── build_plugin.py             🛠️ builds the uploadable ZIP
 │   └── release_check.py            ✅ checks a tag against plugin.json and CHANGELOG
+├── wiki/                           📚 source of the wiki pages, published by hand
 ├── .gitattributes                  ↩️ CRLF for .bas, .cls and .frm
 ├── CHANGELOG.md                    📝 what changed in each version
 └── LICENSE                         ⚖️ MIT
@@ -266,6 +272,8 @@ For maintainers.
    new version now; only a raised version reaches users.
 7. 🆕 Open a new session: a running session keeps the version it started
    with.
+8. 📚 If `wiki/` changed, publish it to the [wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki) (see
+   [Release process](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki/Release-process#-publish-the-wiki)).
 
 ---
 
