@@ -279,9 +279,9 @@ at 8 spaces. Nested blocks add 4 spaces per level from there.
 - The checker reports, in every body section except `DECLARE`, a statement
   that is not at 8 spaces plus 4 per open block and an intent comment (text
   right after the apostrophe) outside any block that is not at 4 spaces. One
-  finding per section and kind. Continuation lines, labels, `#If` lines,
-  comments inside a block and commented-out code (`'` followed by spaces)
-  are not checked; a procedure with a line it cannot classify (`:` between
+  finding per section and kind. Continuation lines (`ContinuationIndent`
+  checks them), labels, `#If` lines, comments inside a block and
+  commented-out code (`'` followed by spaces) are not checked; a procedure with a line it cannot classify (`:` between
   statements, a line number), with unbalanced blocks, or with a block opened
   or closed inside `#If` ... `#End If` is not reported.
 
@@ -305,6 +305,18 @@ ErrorHandler:
 Capture `Err` before any other call; raise custom errors as
 `vbObjectError + <constant>` with `PROC_NAME` as the source.
 
+The checker reads the `ERROR HANDLER` section from the label of the first
+`On Error GoTo`. `ErrorCapture` reports a handler whose first statement does
+not read `Err` (`Err.Number`, `Err.Description`, `Err.Source`, or `Err`
+alone), and a statement that does not read `Err` before the last one that
+does: a cleanup call or `On Error` there clears `Err` before it is read. A
+nested block counts as one statement, by its opening line, so
+`Select Case Err.Number` is a capture, while an `If` block that reads `Err`
+only inside is not one. `RaiseSource` reports, in a procedure that declares
+`PROC_NAME`, an `Err.Raise` whose source (the second argument, or
+`Source:=`) is missing or is not `PROC_NAME`, also when the call is
+continued over several lines.
+
 ## 7. Statement-level conventions
 
 - The `VBA.` qualifier on library calls (`VBA.Len`, `VBA.Trim$`,
@@ -323,6 +335,12 @@ Capture `Err` before any other call; raise custom errors as
 - Line continuation: break after an operator or comma, continuation lines
   indented 4 more than the statement; for `Err.Raise` keep number and source
   on the first line and the message on the next.
+  `ContinuationIndent` reports, inside a procedure, a statement continued
+  with ` _` whose continuation lines are not all at the column of its first
+  line plus 4 (one finding per statement, on its first wrong line; a
+  `style-ignore:` directive goes on the last line). Arguments aligned under
+  an opening parenthesis are reported; continued comments, module-level
+  declarations and statements inside `#If` ... `#End If` are not checked.
 - Local variables: PascalCase, descriptive (`NormalizedHoverMode`,
   `ShapeIndex`), no Hungarian prefixes; object variables released with
   `Set x = Nothing` in the exit/cleanup path. The checker reports a `Dim` or
@@ -332,6 +350,15 @@ Capture `Err` before any other call; raise custom errors as
   capital (`strName`); `Strength` and `Intent` are words. Module-level
   variables, constants and parameters are not checked. Whether a name is
   descriptive is left to the reviewer.
+  `SetNothing` reports, on its `Dim` line, a local variable assigned with
+  `Set <name> = <object>` that has no `Set <name> = Nothing` in the
+  `EXIT PROCEDURE` section or, in a procedure without that section, after
+  its last `Set`. A release only in the error handler does not count when
+  `EXIT PROCEDURE` exists. The rule reads where the release is written, not
+  which paths reach it. `Static` and module-level variables, every local of
+  a `Static Sub` or `Static Function`, parameters, `Set <FunctionName> =`,
+  `For Each` counters and variables never assigned with `Set` are not
+  checked.
 - `Select Case` with `Case Else` whenever unexpected values matter. The
   checker reports every `Select Case` without one (nested blocks are matched
   to their own `End Select`); add `Case Else` or name the exception.
@@ -399,7 +426,11 @@ not a way to silence the checker.
 | `OnErrorInit` | WARN | first On Error GoTo outside INITIALIZE |
 | `ErrorLabel` | WARN | error label not found or not at column 0 |
 | `ExitProcedure` | WARN | no Exit in EXIT PROCEDURE before the error label |
+| `ErrorCapture` | WARN | error handler not capturing Err before other statements |
+| `RaiseSource` | WARN | Err.Raise without PROC_NAME as the source |
+| `SetNothing` | WARN | local object variable not set to Nothing |
 | `Indent` | WARN | statement or intent comment out of indentation |
+| `ContinuationIndent` | WARN | continuation line not indented 4 more than its statement |
 | `Align` | WARN | As or trailing comment not aligned in a declaration group |
 | `ConstCase` | WARN | module-level constant not UPPER_SNAKE_CASE |
 | `LocalName` | WARN | local variable with a Hungarian prefix or not PascalCase |

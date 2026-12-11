@@ -416,6 +416,149 @@ class CheckerTest(unittest.TestCase):
         findings = self.sections(DECLARE, INIT, task, HANDLER)
         self.assertFinding(findings, "no Exit Sub in EXIT PROCEDURE")
 
+    # Error handler: capture Err first, raise with PROC_NAME (#44).
+    def handler(self, *code: str, declare: tuple[str, list[str]] = DECLARE) -> list[str]:
+        return self.sections(declare, INIT, TASK, EXIT,
+                             ("ERROR HANDLER", ["ErrorHandler:"] + list(code)))
+
+    def test_handler_following_the_pattern_is_silent(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Capture the error description", "        ErrorDescription = Err.Description",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Close the workbook", "        Wb.Close SaveChanges:=False",
+            "    'Restore normal error handling", "        On Error GoTo 0",
+            "    'Raise a descriptive error",
+            '        Err.Raise ErrorNumber, PROC_NAME, "Run failed: " & ErrorDescription')
+        self.assertEqual(findings, [])
+
+    def test_call_before_the_capture_warns(self) -> None:
+        findings = self.handler(
+            "    'Close the workbook", "        CloseWorkbook Wb",
+            "    'Capture the error number", "        ErrorNumber = Err.Number")
+        self.assertFinding(findings, "first statement after ErrorHandler: does not read Err")
+
+    def test_cleanup_between_captures_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Capture the error description", "        ErrorDescription = Err.Description")
+        self.assertFinding(findings, "statement before the last Err capture")
+
+    def test_capture_in_a_nested_block_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error of an open workbook",
+            "        If Not Wb Is Nothing Then",
+            "            ErrorNumber = Err.Number",
+            "        End If")
+        self.assertFinding(findings, "first statement after ErrorHandler: does not read Err")
+
+    def test_read_inside_a_block_after_cleanup_warns(self) -> None:
+        findings = self.handler(
+            "    'Capture the error number", "        ErrorNumber = Err.Number",
+            "    'Suppress cleanup errors", "        On Error Resume Next",
+            "    'Log an open workbook", "        If Not Wb Is Nothing Then",
+            "            Debug.Print Err.Description", "        End If")
+        self.assertFinding(findings, "statement before the last Err capture")
+
+    def test_select_case_on_err_counts_as_capture(self) -> None:
+        findings = self.handler(
+            "    'Handle the error by number", "        Select Case Err.Number",
+            "            Case 9", "                Resume Next",
+            "            Case Else",
+            "                Err.Raise Err.Number, PROC_NAME, Err.Description",
+            "        End Select")
+        self.assertNoFinding(findings, "Err")
+
+    def test_label_with_a_statement_on_the_same_line(self) -> None:
+        findings = self.handler("    'Close the workbook", "        CloseWorkbook Wb")
+        self.assertFinding(findings, "does not read Err")
+        findings = self.sections(DECLARE, INIT, TASK, EXIT, (
+            "ERROR HANDLER", ["ErrorHandler: ErrorNumber = Err.Number",
+                              "    'Raise it again", "        Err.Raise ErrorNumber, PROC_NAME"]))
+        self.assertNoFinding(findings, "Err")
+
+    def test_raise_with_proc_name_is_silent(self) -> None:
+        self.assertNoFinding(self.handler(*HANDLER[1][1:]), "Err.Raise")
+
+    def test_raise_with_a_literal_source_warns(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is a string literal, expected PROC_NAME")
+
+    def test_raise_with_another_constant_warns(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, MODULE_NAME, "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is MODULE_NAME, expected PROC_NAME")
+
+    def test_raise_without_a_source_warns(self) -> None:
+        for call in ("Err.Raise Err.Number", 'Err.Raise Err.Number, , "Run failed"',
+                     'Err.Raise Number:=Err.Number, Description:="Run failed"'):
+            with self.subTest(call=call):
+                findings = self.handler("    'Raise it again", "        " + call)
+                self.assertFinding(findings, "Err.Raise has no source, expected PROC_NAME")
+
+    def test_raise_named_and_parenthesized_sources(self) -> None:
+        for call in ("Err.Raise Number:=Err.Number, Source:=PROC_NAME",
+                     "Call Err.Raise(Err.Number, PROC_NAME)",
+                     "VBA.Err.Raise (Err.Number), PROC_NAME",
+                     'Err.Raise Err.Number, PROC_NAME, Description:="Run failed"',
+                     'Call Err.Raise(Err.Number, PROC_NAME, Description:="Run failed")'):
+            with self.subTest(call=call):
+                self.assertNoFinding(self.handler("    'Raise it again", "        " + call),
+                                     "Err.Raise")
+        findings = self.handler("    'Raise it again", "        Call Err.Raise(Err.Number, SRC)")
+        self.assertFinding(findings, "Err.Raise source is SRC")
+        findings = self.handler("    'Raise it again",
+                                '        Err.Raise Err.Number, SRC, Description:="Run failed"')
+        self.assertFinding(findings, "Err.Raise source is SRC")
+
+    def test_continued_raise_reads_the_source(self) -> None:
+        findings = self.handler("    'Raise a descriptive error",
+                                "        Err.Raise Err.Number, _",
+                                '            "M_Test.Run", "Run failed"')
+        self.assertFinding(findings, "Err.Raise source is a string literal")
+        findings = self.handler("    'Raise a descriptive error",
+                                "        Err.Raise Err.Number, _",
+                                '            PROC_NAME, "Run failed"')
+        self.assertNoFinding(findings, "Err.Raise")
+
+    def test_raise_outside_the_handler_is_checked(self) -> None:
+        task = ("DO WORK", ["    'Reject a blank name", "        If Count = 0 Then",
+                            '            Err.Raise vbObjectError + 1, "M_Test", "Blank"',
+                            "        End If"])
+        findings = self.sections(DECLARE, INIT, task, EXIT, HANDLER)
+        self.assertFinding(findings, "Err.Raise source is a string literal")
+
+    def test_raise_without_proc_name_is_silent(self) -> None:
+        declare = ("DECLARE", ["    Dim Count                   As Long         'Counter"])
+        findings = self.handler("    'Raise a descriptive error",
+                                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"',
+                                declare=declare)
+        self.assertNoFinding(findings, "Err.Raise")
+
+    def test_handler_rules_can_be_suppressed(self) -> None:
+        path = self.dir / "M_Test.bas"
+        code = ["    'Close the workbook", "        CloseWorkbook Wb",
+                "    'Raise a descriptive error",
+                '        Err.Raise Err.Number, "M_Test.Run", "Run failed"']
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        for name, lines in (DECLARE, INIT, TASK, EXIT,
+                            ("ERROR HANDLER", ["ErrorHandler:"] + code)):
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        path.write_bytes(module("M_Test", proc + ["End Sub"]).encode("latin-1"))
+        rules = {f[2] for f in cvs.check(path, 120)}
+        self.assertEqual(rules, {"ErrorCapture", "RaiseSource"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cvs.main([str(path)]), 0)      # WARN only
+        self.assertEqual(cvs.check(path, 120, frozenset({"ErrorCapture", "RaiseSource"})), [])
+        directive = path.read_bytes().replace(
+            b"CloseWorkbook Wb", b"CloseWorkbook Wb ' style-ignore: ErrorCapture").replace(
+            b'"Run failed"\r\n', b'"Run failed" \' style-ignore: RaiseSource\r\n')
+        path.write_bytes(directive)
+        self.assertEqual(cvs.check(path, 120), [])
+
     def test_body_findings_do_not_change_errors(self) -> None:
         findings = self.sections(TASK, INIT, HANDLER)
         self.assertTrue(findings)
@@ -795,7 +938,7 @@ class CheckerTest(unittest.TestCase):
                 "            Index + 1",
                 "    'Branch on a long condition",
                 "        If Index > 1 And _",
-                "                Index < 9 Then",
+                "            Index < 9 Then",
                 "            Debug.Print Index",
                 "        End If",
                 "#If VBA7 Then",
@@ -830,6 +973,188 @@ class CheckerTest(unittest.TestCase):
                  "      Debug.Print 2", "#End If"]
         self.assertFinding(self.sections(DECLARE, ("DO WORK", plain)),
                            "statement indented 6 spaces, expected 8")
+
+    # Continuation lines (ContinuationIndent).
+    def continued(self, *code: str, declare: tuple[str, list[str]] = DECLARE,
+                  ignore: frozenset[str] = frozenset()) -> list[tuple[int, str]]:
+        """(line number, message) of the ContinuationIndent findings of a DO
+        WORK section holding code, and the line number of its first line."""
+        path = self.dir / "M_Test.bas"
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        for name, lines in (declare, ("DO WORK", list(code))):
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        text = module("M_Test", proc + ["End Sub"])
+        path.write_bytes(text.encode("latin-1"))
+        self.code_at = text.split("\r\n").index(code[0]) + 1 if code else 0
+        return [(n, msg) for _, n, rule, msg in cvs.check(path, 120, ignore)
+                if rule == "ContinuationIndent"]
+
+    def test_continuations_four_spaces_right_are_silent(self) -> None:
+        self.assertEqual(self.continued(
+            "    'Report the totals", "        Debug.Print Index, _", "            Index + 1",
+            "    'Report three values", "        Debug.Print Index, _",
+            "            Index + 1, _", "            Index + 2",
+            "    'Branch on a long condition", "        If Index > 1 And _",
+            "            Index < 9 Then", "            Debug.Print Index, _",
+            "                Index", "        End If"), [])
+
+    def test_continuation_out_of_column_warns(self) -> None:
+        for lead in (8, 16, 20, 10):
+            with self.subTest(lead=lead):
+                found = self.continued("    'Report the totals", "        Debug.Print Index, _",
+                                       " " * lead + "Index + 1")
+                self.assertEqual(found, [(self.code_at + 2, "M_Test_Run: continuation line "
+                                          f"indented {lead} spaces, expected 12")])
+
+    def test_mixed_continuation_columns_give_one_finding(self) -> None:
+        found = self.continued("    'Report four values", "        Debug.Print Index, _",
+                               "            Index + 1, _", "                Index + 2, _",
+                               "              Index + 3")
+        self.assertEqual(found, [(self.code_at + 3, "M_Test_Run: continuation line "
+                                  "indented 16 spaces, expected 12")])
+
+    def test_arguments_under_the_parenthesis_warn(self) -> None:
+        found = self.continued("    'Join the parts", "        Text = Join(Array(First, _",
+                               "                          Second), Sep)")
+        self.assertEqual([n for n, _ in found], [self.code_at + 2])
+
+    def test_continued_dim_in_declare(self) -> None:
+        good = ("DECLARE", [DECLARE[1][0], "", "    Dim First As Long, _",
+                            "        Second As Long"])
+        self.assertEqual(self.continued("    'Count once", "        Debug.Print 1",
+                                        declare=good), [])
+        bad = ("DECLARE", [DECLARE[1][0], "", "    Dim First As Long, _",
+                           "        Second As Long, _", "            Third As Long"])
+        found = self.continued("    'Count once", "        Debug.Print 1", declare=bad)
+        self.assertEqual([msg for _, msg in found],
+                         ["M_Test_Run: continuation line indented 12 spaces, expected 8"])
+
+    def test_continued_comments_module_level_and_conditional_code_are_silent(self) -> None:
+        self.assertEqual(self.continued(
+            "    'An intent comment that VBA continues _", "    on this line",
+            "        Debug.Print 1 ' a trailing comment _", "        Debug.Print 2",
+            "#If VBA7 Then", "        Debug.Print 1, _", "                  2", "#End If"), [])
+        path = self.dir / "M_Test.bas"
+        body = ["Private Declare PtrSafe Function GetTickCount Lib \"kernel32\" _",
+                "                         () As Long"]
+        path.write_bytes(module("M_Test", body).encode("latin-1"))
+        self.assertFalse([f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"])
+
+    def test_procedure_wrapped_in_conditional_compilation_is_silent(self) -> None:
+        path = self.dir / "M_Test.bas"
+        proc = ["Public Sub M_Test_Run()", ""] \
+            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""] \
+            + [BANNER, "' DO WORK", BANNER, "    'Report the totals",
+               "        Debug.Print 1, _", "                2", "", "End Sub"]
+        for body, reported in ((proc, True), (["#If VBA7 Then"] + proc + ["#End If"], False),
+                               (["#If VBA7 Then", "#End If"] + proc, True)):
+            with self.subTest(first=body[0]):
+                path.write_bytes(module("M_Test", body).encode("latin-1"))
+                found = [f for f in cvs.check(path, 120) if f[2] == "ContinuationIndent"]
+                self.assertEqual(bool(found), reported, found)
+
+    def test_continuation_indent_can_be_suppressed(self) -> None:
+        code = ("    'Report the totals", "        Debug.Print Index, _",
+                "                Index + 1, _", "            Index + 2")
+        self.assertTrue(self.continued(*code))
+        self.assertEqual(self.continued(*code, ignore=frozenset({"ContinuationIndent"})), [])
+        directive = code[:-1] + (code[-1] + " ' style-ignore: ContinuationIndent",)
+        self.assertEqual(self.continued(*directive), [])
+
+    # Object release (SetNothing).
+    def released(self, dims: list[str], *parts: tuple[str, list[str]],
+                 signature: str = "Public Sub M_Test_Run()",
+                 ignore: frozenset[str] = frozenset()) -> list[tuple[int, str]]:
+        """(line number, message) of the SetNothing findings of a procedure
+        whose DECLARE holds dims, and the line number of each dim in
+        self.dim_at."""
+        path = self.dir / "M_Test.bas"
+        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        declare = ("DECLARE", [DECLARE[1][0], ""] + dims)
+        for name, lines in (declare,) + parts:
+            proc += [BANNER, f"' {name}", BANNER] + lines + [""]
+        end = "End Function" if " Function " in signature else "End Sub"
+        text = module("M_Test", proc + [end])
+        path.write_bytes(text.encode("latin-1"))
+        rows = text.split("\r\n")
+        self.dim_at = [rows.index(d) + 1 for d in dims]
+        return [(n, msg) for _, n, rule, msg in cvs.check(path, 120, ignore)
+                if rule == "SetNothing"]
+
+    OPEN_BOOK = ("DO WORK", ["    'Open the book", "        Set Book = Workbooks.Add"])
+    RELEASE = ("EXIT PROCEDURE", ["    'Release the book", "        Set Book = Nothing",
+                                  "    'Exit before the error handler", "        Exit Sub"])
+
+    def test_object_released_in_exit_procedure_is_silent(self) -> None:
+        self.assertEqual(self.released(["    Dim Book As Object"], INIT, self.OPEN_BOOK,
+                                       self.RELEASE, HANDLER), [])
+
+    def test_object_not_released_warns_on_its_dim(self) -> None:
+        found = self.released(["    Dim Book As Object"], INIT, self.OPEN_BOOK, EXIT, HANDLER)
+        self.assertEqual(found, [(self.dim_at[0], "M_Test_Run: local object Book is not set "
+                                                  "to Nothing in EXIT PROCEDURE")])
+
+    def test_release_only_in_the_error_handler_warns(self) -> None:
+        handler = ("ERROR HANDLER", HANDLER[1][:1] + [
+            "    'Capture the error number", "        Count = Err.Number",
+            "    'Release the book", "        Set Book = Nothing",
+            "    'Raise a descriptive error", "        Err.Raise Count, PROC_NAME"])
+        found = self.released(["    Dim Book As Object", "    Dim Count As Long"],
+                              INIT, self.OPEN_BOOK, EXIT, handler)
+        self.assertEqual([n for n, _ in found], [self.dim_at[0]])
+
+    def test_procedure_without_exit_procedure_releases_after_the_last_set(self) -> None:
+        good = ("DO WORK", self.OPEN_BOOK[1] + ["    'Release the book",
+                                                "        Set Book = Nothing"])
+        self.assertEqual(self.released(["    Dim Book As Object"], good), [])
+        bad = ("DO WORK", ["    'Start clean", "        Set Book = Nothing"]
+               + self.OPEN_BOOK[1])
+        found = self.released(["    Dim Book As Object"], bad)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("is not set to Nothing after its last Set (line", found[0][1])
+
+    def test_static_return_value_for_each_and_new_objects_are_silent(self) -> None:
+        code = ("DO WORK", ["    'Keep the cache", "        Set Cache = New Collection",
+                            "    'Walk the sheets", "        For Each Sheet In Book.Sheets",
+                            "            Debug.Print Sheet.Name",
+                            "        Next Sheet",
+                            "    'Return the list", "        Set M_Test_Get = Items",
+                            "        Items.Add 1"])
+        dims = ["    Static Cache As Collection", "    Dim Sheet As Object",
+                "    Dim Items As New Collection", "    Dim Book As Object"]
+        self.assertEqual(self.released(
+            dims, code, signature="Public Function M_Test_Get() As Collection"), [])
+
+    def test_locals_of_a_static_procedure_are_silent(self) -> None:
+        code = ("DO WORK", ["    'Build the cache once",
+                            "        If Cache Is Nothing Then Set Cache = New Collection"])
+        for signature in ("Public Static Sub M_Test_Run()",
+                          "Private Static Function M_Test_Get() As Long",
+                          "Static Sub M_Test_Run()"):
+            with self.subTest(signature=signature):
+                self.assertEqual(self.released(["    Dim Cache As Object"], code,
+                                               signature=signature), [])
+        self.assertTrue(self.released(["    Dim Cache As Object"], code))
+
+    def test_several_names_in_one_dim(self) -> None:
+        code = ("DO WORK", ["    'Open two books", "        Set First = Workbooks.Add",
+                            "        Set Second = Workbooks.Add"])
+        release = ("EXIT PROCEDURE", ["    'Release the first book",
+                                      "        Set First = Nothing",
+                                      "    'Exit before the error handler", "        Exit Sub"])
+        found = self.released(["    Dim First As Object, Second As Object"],
+                              INIT, code, release, HANDLER)
+        self.assertEqual(found, [(self.dim_at[0], "M_Test_Run: local object Second is not "
+                                                  "set to Nothing in EXIT PROCEDURE")])
+
+    def test_set_nothing_can_be_suppressed(self) -> None:
+        parts = (INIT, self.OPEN_BOOK, EXIT, HANDLER)
+        self.assertTrue(self.released(["    Dim Book As Object"], *parts))
+        self.assertEqual(self.released(["    Dim Book As Object"], *parts,
+                                       ignore=frozenset({"SetNothing"})), [])
+        self.assertEqual(self.released(
+            ["    Dim Book As Object ' style-ignore: SetNothing"], *parts), [])
 
     def test_next_closing_two_loops(self) -> None:
         code = ["    'Walk the grid", "        For Row = 1 To 2", "            For Col = 1 To 2",

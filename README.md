@@ -6,21 +6,22 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v1.7.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v1.8.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
-[![Python](https://img.shields.io/badge/python-3%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
+[![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge)](LICENSE)
 [![Clones](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fclones.json&style=for-the-badge&label=clones)](docs/TRAFFIC.md)
 [![Visitors](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fvisitors.json&style=for-the-badge&label=visitors%20(14d))](docs/TRAFFIC.md)
 [![Visits](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdanielep71%2FVBA-HOUSE-STYLE%2Ftraffic-history%2Fdata%2Fbadges%2Fvisits.json&style=for-the-badge&label=visits)](docs/TRAFFIC.md)
 
+[⚡ Quick start](#-quick-start) ·
 [✨ Features](#-features) ·
-[👀 At a glance](#-the-style-at-a-glance) ·
-[📁 Layout](#-layout) ·
 [🔍 Checker](#-the-checker) ·
+[📦 Install](#-install) ·
+[📁 Layout](#-layout) ·
 [🚀 Release](#-release-a-new-version) ·
-[💻 Local install](#-local-only-install) ·
+[📚 Wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki) ·
 [📝 Changelog](CHANGELOG.md) ·
 [🏷️ Issue labels](docs/ISSUE_LABELS.md) ·
 [📈 Traffic](docs/TRAFFIC.md)
@@ -29,22 +30,47 @@
 
 ---
 
+A Claude plugin for anyone who keeps exported VBA (`.bas`, `.cls`, `.frm`)
+under version control. It has two parts:
+
+- the **skill** ([`SKILL.md`](skills/vba-house-style/SKILL.md)), which tells
+  Claude how to format, write and review VBA in one fixed house style;
+- the **checker** ([`check_vba_style.py`](skills/vba-house-style/scripts/check_vba_style.py)),
+  a standalone Python script that reports what breaks the style, locally or
+  in CI, with or without Claude.
+
+Longer guides are in the [wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki): a routine before and after
+formatting, the checker in detail, CI setup, adopting the style on legacy
+code, and a FAQ.
+
+## ⚡ Quick start
+
+1. Add the plugin on claude.ai (see [Install](#-install)).
+2. Ask Claude, for example: *"Format `src\M_Report.bas` in the VBA house
+   style"*. The skill reads the file, runs the checker, reformats without
+   changing behavior and summarizes what changed.
+3. Check the result yourself, from a clone of this repository:
+
+   ```powershell
+   python skills\vba-house-style\scripts\check_vba_style.py src\
+   ```
+
 ## ✨ Features
 
 | | Rule | In short |
 |---|---|---|
 | 📏 | **Banners** | Every banner is exactly 79 characters: `'` plus 78 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
-| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; small `Private` helpers may use a compact `PURPOSE` + `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
+| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
-| ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block |
+| 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
+| ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block; continuation lines 4 more than their statement |
 | 📐 | **Aligned declarations** | `As` and the trailing `'comment` in fixed columns; explicit `Public` / `Private` / `Friend`; module constants in `UPPER_SNAKE_CASE` |
 | 🔤 | **Optional `VBA.`** | `Len` and `VBA.Len` are both accepted; qualify when a reference may go missing or a name collides |
 | ↩️ | **CRLF, no tabs** | No trailing whitespace; the `.frm` designer block is never touched |
 | 🛡️ | **Behavior preserving** | Formatting never renames public members, changes signatures or alters logic |
 
-## 👀 The style at a glance
-
-An excerpt from [`M_Example.bas`](skills/vba-house-style/references/M_Example.bas):
+An excerpt from [`M_Example.bas`](skills/vba-house-style/references/M_Example.bas),
+the complete worked example:
 
 ```vb
 '------------------------------------------------------------------------------
@@ -65,6 +91,122 @@ An excerpt from [`M_Example.bas`](skills/vba-house-style/references/M_Example.ba
         End If
 ```
 
+## 🔍 The checker
+
+Python 3.9 or later, standard library only. `PATH` is a `.bas` / `.cls` /
+`.frm` file or a folder, searched recursively.
+
+```powershell
+python skills\vba-house-style\scripts\check_vba_style.py src\                  # report
+python skills\vba-house-style\scripts\check_vba_style.py --fix src\            # normalize, then report
+python skills\vba-house-style\scripts\check_vba_style.py --format github src\  # GitHub annotations
+python skills\vba-house-style\scripts\check_vba_style.py --ignore LocalName,Align src\  # skip rules
+python skills\vba-house-style\scripts\check_vba_style.py --max-line 100 src\   # line limit (0 = off)
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | no ERROR finding (WARN findings may remain) |
+| `1` | at least one ERROR finding |
+| `2` | bad arguments, including an unknown or ERROR rule in `--ignore` |
+
+Every finding names its rule, for example
+`WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. There
+are 50 rules: 7 ERROR, 43 WARN. In short:
+
+| Level | Covers |
+|---|---|
+| ❌ **ERROR** | CRLF line endings and a final CRLF · `VB_Name` = file name · `Option Explicit` · no tabs · no trailing whitespace · banners of 79 characters |
+| ⚠️ **WARN** | line length (`--max-line`, default 120; string contents and declaration comments not counted) · component and procedure headers (fields, order, indent, `UPDATED`, `RETURNS`, `INPUTS`) · titles and section labels · blank lines between procedures and around banners, header and `End` · body sections (`PROC_NAME`, `On Error GoTo` in `INITIALIZE`, error label, order, clean exit) · error handler (`Err` captured first, `Err.Raise` source, objects set to `Nothing`) · indentation and continuation lines · declarations (alignment, constant and local names) · statements (`Next` counter, `:`, compare mode, `ByVal`/`ByRef` and `As`, `vbNullString`, `Case Else`, explicit scope) |
+
+The full list, with what each rule reports, is in
+[`SKILL.md`](skills/vba-house-style/SKILL.md#rule-ids-and-suppression).
+WARN findings can be dropped everywhere with `--ignore RULE[,RULE...]`, or on
+one code line with a trailing comment that ends in `style-ignore: RULE[, RULE]`;
+ERROR findings never are.
+
+`--fix` touches whitespace and line endings only, never code, and skips the
+`.frm` designer block.
+
+### In a GitHub Actions workflow
+
+`--format github` prints each finding as an annotation (`::error` for ERROR,
+`::warning` for WARN), so findings show on the lines of a pull request; the
+`N error(s)` summary and the exit code are unchanged. A job step for a VBA
+repository, with the checker pinned to a release of this one:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: actions/checkout@v7
+  with:
+    repository: danielep71/VBA-HOUSE-STYLE
+    ref: v1.8.0
+    path: .vba-house-style
+- uses: actions/setup-python@v7
+  with:
+    python-version: "3.12"
+- run: python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github src
+```
+
+### Tests
+
+Standard library only. CI runs these on Ubuntu and Windows; the worked example
+must stay clean:
+
+```powershell
+python -m unittest discover -s tests
+python skills\vba-house-style\scripts\check_vba_style.py skills\vba-house-style\references
+python tools\release_check.py --self-test
+```
+
+On Ubuntu, CI also self-tests the label scripts (Node 22) and builds the
+plugin ZIP.
+
+## 📦 Install
+
+### ☁️ claude.ai (recommended)
+
+**Customize > Plugins > Add > Add marketplace**, enter
+`danielep71/VBA-HOUSE-STYLE` and turn on **Sync automatically**. Then open the
+plugin `vba-house-style` and press **Add**: until then it is only listed, not
+installed, and gets no updates. After each release, **Check for updates**
+pulls the new version; a running session keeps the version it started with.
+
+### 🗜️ Fallback: upload a ZIP
+
+Download the ZIP attached to the latest
+[GitHub Release](https://github.com/danielep71/VBA-HOUSE-STYLE/releases/latest),
+or build it from a clone:
+
+```powershell
+python tools\build_plugin.py
+```
+
+It writes `dist\vba-house-style-plugin-<version>.zip` (the latest **CI** run
+on `main` also has it as the artifact `vba-house-style-plugin`). Upload it
+under **Plugins > Add > Upload plugin**.
+
+### 💻 Local only
+
+Without claude.ai, copy the skill folder into your user skills (needs Git):
+
+```powershell
+$src  = Join-Path $env:TEMP 'vba-house-style'
+$dest = Join-Path $HOME '.claude\skills'
+if (Test-Path $src) { Remove-Item $src -Recurse -Force }
+git clone https://github.com/danielep71/VBA-HOUSE-STYLE.git $src
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+Remove-Item (Join-Path $dest 'vba-house-style') -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $src 'skills\vba-house-style') $dest -Recurse -Force
+```
+
+Run it again to update: it replaces the copied folder.
+
+> [!WARNING]
+> Install one way only: the claude.ai plugin already syncs to a signed-in
+> local Claude Code, and two copies (marketplace, ZIP upload, or folder) would
+> show up as two skills.
+
 ## 📁 Layout
 
 ```text
@@ -73,9 +215,13 @@ vba-house-style/
 │   ├── marketplace.json            🛒 lets claude.ai sync the plugin from this repo
 │   └── plugin.json                 📦 name, version, description
 ├── .github/
+│   ├── dependabot.yml              🤖 weekly updates of the pinned Actions
 │   ├── labels.json                 🏷️ issue label catalogue
 │   ├── scripts/                    🔄 label sync and drift scripts
-│   └── workflows/                  ⚙️ CI, label sync, label drift, traffic
+│   └── workflows/                  ⚙️ CI, release, label sync, label drift, traffic
+├── assets/
+│   ├── readme-banner.jpg           🖼️ banner at the top of this file
+│   └── social-preview.jpg          🖼️ social preview, uploaded in Settings
 ├── docs/
 │   ├── ISSUE_LABELS.md             📋 how the labels are used
 │   └── TRAFFIC.md                  📈 traffic history and the traffic App
@@ -90,108 +236,49 @@ vba-house-style/
 │   ├── test_check_vba_style.py     🧪 checker tests
 │   └── test_daily_traffic.py       🧪 traffic workflow tests
 ├── tools/
-│   └── build_plugin.py             🛠️ builds the uploadable ZIP
+│   ├── build_plugin.py             🛠️ builds the uploadable ZIP
+│   └── release_check.py            ✅ checks a tag against plugin.json and CHANGELOG
+├── wiki/                           📚 source of the wiki pages, published by hand
+├── .gitattributes                  ↩️ CRLF for .bas, .cls and .frm
 ├── CHANGELOG.md                    📝 what changed in each version
 └── LICENSE                         ⚖️ MIT
 ```
 
-## 🔍 The checker
-
-```powershell
-python skills\vba-house-style\scripts\check_vba_style.py src\          # report
-python skills\vba-house-style\scripts\check_vba_style.py --fix src\    # normalize, then report
-python skills\vba-house-style\scripts\check_vba_style.py --format github src\  # GitHub annotations
-python skills\vba-house-style\scripts\check_vba_style.py --ignore LocalName,Align src\  # skip rules
-```
-
-Every finding names its rule, for example
-`WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. WARN
-findings can be dropped everywhere with `--ignore RULE[,RULE...]`, or on one
-code line with a trailing comment that ends in `style-ignore: RULE[, RULE]`;
-ERROR findings never are. The rule list is in
-[`SKILL.md`](skills/vba-house-style/SKILL.md#rule-ids-and-suppression).
-
-| Level | Flags |
-|---|---|
-| ❌ **ERROR** | not CRLF · missing final CRLF · `VB_Name` ≠ file name · no `Option Explicit` · tabs · trailing whitespace · banner ≠ 79 chars |
-| ⚠️ **WARN** | line > `--max-line` (default 120; string contents and declaration comments not counted) · missing `MODULE:` / `CLASS:` header · header fields missing or out of order · header field text not at 3 spaces · `UPDATED` not a real `YYYY-MM-DD` date · `RETURNS` of a `Sub` not `Nothing` · `INPUTS` not matching the signature, or not `None at module level` / `None at class level` in the component header · blank lines between procedures ≠ 1 · blank lines around a section banner (one above, none below), a group banner block (one after `End`, two after the declarations, one before the signature), the header (one after a one-line signature, none after a multi-line one) and `End` (one before) · `Next` without its counter · `:` between statements · `InStr` / `StrComp` without a compare mode · parameters without `ByVal`/`ByRef` or `As` · function without `As` · `= ""` instead of `vbNullString` · procedure without `Public` / `Private` / `Friend` · module-level constant not `UPPER_SNAKE_CASE` · `As` or trailing `'comment` not aligned within a group of declarations (module top and `DECLARE` sections) · procedure title not UPPERCASE or not centered in the 78 columns · section label not UPPERCASE, not one space after the apostrophe, or without its opening or closing banner line · statement not at 8 spaces plus 4 per open block, or intent comment not at 4, in a body section other than `DECLARE` · `Select Case` without `Case Else` · local variable with a Hungarian prefix (`strName`) or not PascalCase · local variables or error handler without a `DECLARE` section · `DECLARE` not starting with `Const PROC_NAME` or a `PROC_NAME` other than `<Component>.<Procedure>` · first `On Error GoTo` outside `INITIALIZE` · error label not at column 0 · body sections out of order · no `Exit Sub/Function/Property` in `EXIT PROCEDURE` before the error label (one-line and compact `Private` procedures exempt) |
-
-`--fix` touches whitespace and line endings only, never code, and skips the
-`.frm` designer block. The exit code is `1` while any error remains.
-
-`--format github` prints each finding as a GitHub Actions annotation
-(`::error` for ERROR, `::warning` for WARN), so findings show on the lines of
-a pull request; the `N error(s)` summary and the exit code are unchanged. A
-workflow step for a VBA repository, pinned to a release of this one:
-
-```yaml
-- uses: actions/checkout@v4
-- uses: actions/checkout@v4
-  with:
-    repository: danielep71/VBA-HOUSE-STYLE
-    ref: v1.7.0
-    path: .vba-house-style
-- uses: actions/setup-python@v5
-  with:
-    python-version: "3.12"
-- run: python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github src
-```
-
-Tests (standard library only); CI runs the same command, plus a style check of
-`M_Example.bas`, which must stay clean, on both Ubuntu and Windows:
-
-```powershell
-python -m unittest discover -s tests
-python skills\vba-house-style\scripts\check_vba_style.py skills\vba-house-style\references
-```
-
 ## 🚀 Release a new version
+
+For maintainers.
 
 1. ✏️ Change the skill under `skills/vba-house-style/`.
 2. 🔢 Raise `version` in `.claude-plugin/plugin.json` (for example 1.0.0 to
-   1.0.1) and the **plugin** badge at the top of this file. The build stops
-   if the two differ.
+   1.0.1), the **plugin** badge at the top of this file and the `ref:` in the
+   [workflow example](#in-a-github-actions-workflow). The build stops if the
+   badge and `plugin.json` differ.
 3. 📝 In `CHANGELOG.md`, move `[Unreleased]` under the new version with its
    date.
 4. 🔀 Merge the task pull requests into `release/vX.Y.Z`, then integrate that
    branch into `main`.
-5. 🔄 On claude.ai, **Manage marketplaces > Check for updates** to pull the
+5. 🏷️ Tag the merge commit on `main` and push the tag (the tag stays manual):
+
+   ```powershell
+   git switch main
+   git pull
+   git tag -a v1.0.1 -m "v1.0.1"
+   git push origin v1.0.1
+   ```
+
+   The **Release** workflow checks that the tag names the version in
+   `plugin.json` and that `CHANGELOG.md` has a dated `[1.0.1]` section, builds
+   the ZIP and creates the GitHub Release `v1.0.1`, marked as latest, with
+   that section as notes and the ZIP attached. If a check fails or the
+   Release already exists, it stops and publishes nothing. To try it without
+   publishing, run **Actions > Release > Run workflow** with the tag: the
+   notes and the ZIP are uploaded as an artifact.
+6. 🔄 On claude.ai, **Manage marketplaces > Check for updates** to pull the
    new version now; only a raised version reaches users.
-6. 🆕 Open a new session: a running session keeps the version it started
+7. 🆕 Open a new session: a running session keeps the version it started
    with.
-
-### ☁️ One-time setup on claude.ai
-
-**Customize > Plugins > Add > Add marketplace**, enter
-`danielep71/VBA-HOUSE-STYLE` and turn on **Sync automatically**. Then open the plugin
-`vba-house-style` and press **Add**: until then it is only listed, not
-installed, and gets no updates. After each release, **Check for updates** pulls the new
-version.
-
-### 📦 Fallback: upload a ZIP
-
-```powershell
-python tools\build_plugin.py
-```
-
-It writes `dist\vba-house-style-plugin-<version>.zip`; the latest **CI** run
-on `main` has the same ZIP as the artifact `vba-house-style-plugin`. Upload it
-under **Plugins > Add > Upload plugin**.
-
-## 💻 Local-only install
-
-Without claude.ai, copy the skill folder into your user skills:
-
-```powershell
-$dest = Join-Path $HOME '.claude\skills'
-git clone https://github.com/danielep71/VBA-HOUSE-STYLE.git "$env:TEMP\vba-house-style"
-Copy-Item "$env:TEMP\vba-house-style\skills\vba-house-style" $dest -Recurse -Force
-```
-
-> [!WARNING]
-> Install one way only: the claude.ai plugin already syncs to a signed-in
-> local Claude Code, and two copies (marketplace, ZIP upload, or folder) would
-> show up as two skills.
+8. 📚 If `wiki/` changed, publish it to the [wiki](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki) (see
+   [Release process](https://github.com/danielep71/VBA-HOUSE-STYLE/wiki/Release-process#-publish-the-wiki)).
 
 ---
 

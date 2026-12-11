@@ -33,7 +33,8 @@ FIELDS = ["PURPOSE", "WHY THIS EXISTS", "INPUTS", "RETURNS", "BEHAVIOR",
 PROC_RE = re.compile(
     r"^(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
     r"(Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", re.I)
-END_RE = re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
+STATIC_PROC_RE = re.compile(r"^(?:(?:Public|Private|Friend)\s+)?Static\s+", re.I)
+END_RE =re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
 BANNER_RE = re.compile(r"^'[-=]{5,}\s*$")
 LABEL_RE = re.compile(r"' [A-Z][A-Z /]+")
 # Header field text starts three spaces after the apostrophe (SKILL.md
@@ -121,6 +122,15 @@ CC_END_IF_RE = re.compile(r"#\s*End\s*If\b", re.I)
 # the WARN rules to drop on that line: ' style-ignore: LocalName, Align
 DIRECTIVE_RE = re.compile(r"\bstyle-ignore:\s*([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*)\s*$")
 DIRECTIVE_ONLY_RE = re.compile(r"'\s*style-ignore:[\w\s,]*$")
+# Error handler (SKILL.md "Error handling pattern"): a statement that reads
+# Err (Err.Number, Err.Description, Err.Source, or Err alone, whose default
+# member is Number) is a capture; Err.Raise and Err.Clear are not reads.
+ERR_READ_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\b(?!\s*\.\s*(?:Raise|Clear)\b)", re.I)
+ERR_RAISE_RE = re.compile(r"(?<![\w.])(?:VBA\.)?Err\s*\.\s*Raise\b", re.I)
+PROC_NAME_DECL_RE = re.compile(r"\s*Const\s+PROC_NAME\b", re.I)
+NAMED_SOURCE_RE = re.compile(r"Source\s*:=\s*(.*)$", re.I | re.S)
+DIM_STMT_RE = re.compile(r"Dim\s+(.*)$", re.I)
+SET_STMT_RE = re.compile(r"(?<![\w.])Set\s+([A-Za-z]\w*)\s*=\s*([A-Za-z]\w*)?", re.I)
 
 # Every finding names one rule. ERROR rules cannot be suppressed.
 RULES: dict[str, tuple[str, str]] = {
@@ -161,7 +171,11 @@ RULES: dict[str, tuple[str, str]] = {
     "OnErrorInit": ("WARN", "first On Error GoTo outside INITIALIZE"),
     "ErrorLabel": ("WARN", "error label not found or not at column 0"),
     "ExitProcedure": ("WARN", "no Exit in EXIT PROCEDURE before the error label"),
+    "ErrorCapture": ("WARN", "error handler not capturing Err before other statements"),
+    "RaiseSource": ("WARN", "Err.Raise without PROC_NAME as the source"),
+    "SetNothing": ("WARN", "local object variable not set to Nothing"),
     "Indent": ("WARN", "statement or intent comment out of indentation"),
+    "ContinuationIndent": ("WARN", "continuation line not indented 4 more than its statement"),
     # Declarations and statements
     "Align": ("WARN", "As or trailing comment not aligned in a declaration group"),
     "ConstCase": ("WARN", "module-level constant not UPPER_SNAKE_CASE"),
@@ -553,6 +567,141 @@ def body_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     return problems
 
 
+def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
+                     last: int) -> list[tuple[int, str, str]]:
+    """Error handler problems of one procedure (SKILL.md "Error handling
+    pattern"), as (line number, rule, message). stmts holds the (line index,
+    code) of each statement in lines[first:last].
+
+    ErrorCapture: in the ERROR HANDLER section, the statements after the
+    label of the first On Error GoTo are read at the handler's own level; a
+    nested block counts as one statement, by its opening line. The first must
+    read Err, and every statement before the last one that reads Err (inside
+    a block too) must read it as well. A handler that cannot be read (blocks
+    that do not balance, a line that cannot be classified) is not reported.
+
+    RaiseSource: in a procedure that declares PROC_NAME, the source argument
+    of each Err.Raise (second positional, or Source:=) must be PROC_NAME."""
+    out: list[tuple[int, str, str]] = []
+    sections = body_sections(lines, first, last)
+    handler = next((at for title, at in sections if title == "ERROR HANDLER"), None)
+    goto = next((m.group(1) for _, c in stmts if (m := ON_ERROR_GOTO_RE.match(c))), None)
+    if handler is not None and goto is not None:
+        stop = next((at for _, at in sections if at > handler), last)
+        label_at = next((i for i, c in stmts if handler < i < stop
+                         and (m := LABEL_AT_RE.match(c))
+                         and m.group(2).lower() == goto.lower()), None)
+        units: list[list] = []          # [line index, opener reads Err, block reads Err]
+        stack: list[str] = []
+        readable = label_at is not None
+        for i, c in stmts if readable else []:
+            if not label_at <= i < stop:
+                continue
+            code = c[LABEL_AT_RE.match(c).end():] if i == label_at else c
+            code = code.strip()
+            if not code or code.startswith("#") or LABEL_LINE_RE.match(code):
+                continue
+            outer = not stack
+            if block_step(code, stack) is None:
+                readable = False
+                break
+            reads = ERR_READ_RE.search(code) is not None
+            if outer:
+                units.append([i, reads, reads])
+            elif units:
+                units[-1][2] = units[-1][2] or reads
+        if readable and not stack and units:
+            if not units[0][1]:
+                out.append((units[0][0] + 1, "ErrorCapture",
+                            f"first statement after {goto}: does not read Err"))
+            else:
+                last_read = max(n for n, unit in enumerate(units) if unit[2])
+                bad = next((unit for unit in units[:last_read] if not unit[1]), None)
+                if bad is not None:
+                    out.append((bad[0] + 1, "ErrorCapture",
+                                "statement before the last Err capture "
+                                f"(line {units[last_read][0] + 1}) does not read Err"))
+    if any(PROC_NAME_DECL_RE.match(c) for _, c in stmts):
+        for i, c in stmts:
+            for m in ERR_RAISE_RE.finditer(c):
+                source = raise_source(c[m.end():])
+                if source is not None and source.lower() != "proc_name":
+                    what = ("has no source" if not source else "source is a string literal"
+                            if source.startswith('"') else f"source is {source}")
+                    out.append((i + 1, "RaiseSource", f"Err.Raise {what}, expected PROC_NAME"))
+    return out
+
+
+def release_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
+                     last: int) -> list[tuple[int, str, str]]:
+    """Local object variables that are never released (SKILL.md section 7),
+    as (line number of their Dim, rule, message). stmts holds the (line
+    index, code) of each statement in lines[first:last]. A variable declared
+    with Dim in the procedure and assigned with Set to anything but Nothing
+    needs Set <name> = Nothing in the EXIT PROCEDURE section or, when the
+    procedure has none, on a line after its last such assignment. Static and
+    module-level variables, parameters, the function's own name and
+    variables never assigned with Set (For Each counters, New-declared
+    objects) are not checked; check() skips Static procedures, whose locals
+    all keep their values between calls."""
+    sections = body_sections(lines, first, last)
+    exit_at = next((at for title, at in sections if title == "EXIT PROCEDURE"), None)
+    exit_stop = next((at for _, at in sections if exit_at is not None and at > exit_at), last)
+    dims: dict[str, tuple[int, str]] = {}       # lower name -> (Dim line index, name)
+    assigned: dict[str, int] = {}               # lower name -> last Set line index
+    released: dict[str, list[int]] = {}         # lower name -> Set ... = Nothing lines
+    for i, code in stmts:
+        for part in re.split(r":(?!=)", code):
+            part = part.strip()
+            m = DIM_STMT_RE.match(part)
+            for decl in split_args(m.group(1)) if m else []:
+                name = re.match(r"([A-Za-z]\w*)", decl)
+                if name:
+                    dims.setdefault(name.group(1).lower(), (i, name.group(1)))
+            for m in SET_STMT_RE.finditer(part):
+                key = m.group(1).lower()
+                if (m.group(2) or "").lower() == "nothing":
+                    released.setdefault(key, []).append(i)
+                else:
+                    assigned[key] = i
+    out: list[tuple[int, str, str]] = []
+    for key, last_set in assigned.items():
+        if key not in dims:
+            continue
+        dim_at, name = dims[key]
+        if exit_at is not None:
+            if not any(exit_at < i < exit_stop for i in released.get(key, [])):
+                out.append((dim_at + 1, "SetNothing",
+                            f"local object {name} is not set to Nothing in EXIT PROCEDURE"))
+        elif not any(i > last_set for i in released.get(key, [])):
+            out.append((dim_at + 1, "SetNothing", f"local object {name} is not set to "
+                                                  f"Nothing after its last Set "
+                                                  f"(line {last_set + 1})"))
+    return sorted(out)
+
+
+def raise_source(rest: str) -> str | None:
+    """The source argument of an Err.Raise whose arguments are rest (the
+    code after "Raise"): "" when there is none, None when the arguments
+    cannot be read. Strings are already masked, so ":" and Else end the
+    statement."""
+    rest = re.split(r":(?!=)", rest)[0]
+    rest = re.split(r"\bElse\b", rest, maxsplit=1, flags=re.I)[0].strip()
+    args = split_args(rest)
+    if rest.startswith("("):
+        parsed = call_args(rest, 0)
+        if parsed is None:
+            return None
+        if not rest[parsed[1]:].strip():
+            args = parsed[0]
+    named = next((m for a in args if (m := NAMED_SOURCE_RE.match(a))), None)
+    if named:
+        return named.group(1).strip()
+    # Positional arguments come before the first named one.
+    positional = next((n for n, a in enumerate(args) if re.match(r"\w+\s*:=", a)), len(args))
+    return args[1].strip() if positional > 1 else ""
+
+
 def is_intent_comment(line: str) -> bool:
     """A comment line whose text starts right after the apostrophe. Banner
     lines, section labels (' TITLE), lone apostrophes and commented-out code
@@ -661,6 +810,53 @@ def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
         more = f"; {len(found) - 1} more in {section}" if len(found) > 1 else ""
         out.append((line_no, "Indent", f"{kind} indented {got} spaces, expected {want}{more}"))
     return sorted(out)
+
+
+def conditional_depth(lines: list[str], first: int, last: int) -> int:
+    """#If ... #End If regions opened in lines[first:last] and still open at
+    its end."""
+    depth = 0
+    for line in lines[first:last]:
+        code = code_view(tokenize(line)).strip()
+        if CC_IF_RE.match(code):
+            depth += 1
+        elif CC_END_IF_RE.match(code):
+            depth = max(0, depth - 1)
+    return depth
+
+
+def continuation_problems(lines: list[str], first: int, last: int,
+                          conditional: int = 0) -> list[tuple[int, str, str]]:
+    """Statements in lines[first:last] continued with " _" whose continuation
+    lines are not all indented 4 more than the first line of the statement
+    (SKILL.md section 7), as (line number, rule, message). One finding per
+    statement, on its first wrong continuation line. A comment ending in " _"
+    is not a statement, and statements inside #If ... #End If or with a tab
+    in their indentation are not checked; conditional is the number of #If
+    regions already open at lines[first] (a procedure wrapped in #If)."""
+    out: list[tuple[int, str, str]] = []
+    n = first
+    while n < last:
+        code = code_view(tokenize(lines[n])).strip()
+        stop = n
+        while code_view(tokenize(lines[stop])).endswith(" _") and stop + 1 < last:
+            stop += 1
+        if code.startswith("#"):
+            if CC_IF_RE.match(code):
+                conditional += 1
+            elif CC_END_IF_RE.match(code):
+                conditional = max(0, conditional - 1)
+        elif stop > n and not conditional:
+            leads = [len(ln) - len(ln.lstrip(" ")) for ln in lines[n:stop + 1]]
+            want = leads[0] + INDENT_STEP
+            if all(ln[lead:lead + 1] != "\t" for ln, lead in zip(lines[n:stop + 1], leads)):
+                wrong = next((k for k in range(1, len(leads)) if leads[k] != want), None)
+                if wrong is not None:
+                    out.append((n + wrong + 1, "ContinuationIndent",
+                                f"continuation line indented {leads[wrong]} spaces, "
+                                f"expected {want}"))
+        n = stop + 1
+    return out
 
 
 def fix(raw: bytes) -> bytes:
@@ -825,8 +1021,17 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
+        for line_no, rule, msg in continuation_problems(
+                lines, first, end, conditional_depth(lines, start, first)):
+            add("WARN", line_no, rule, f"{name}: {msg}")
+        stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
+        for line_no, rule, msg in handler_problems(lines, stmts, first, end):
+            add("WARN", line_no, rule, f"{name}: {msg}")
+        # Every local of a Static procedure keeps its value between calls.
+        if not STATIC_PROC_RE.match(sig_code):
+            for line_no, rule, msg in release_problems(lines, stmts, first, end):
+                add("WARN", line_no, rule, f"{name}: {msg}")
         if not compact and body > TRIVIAL_MAX:
-            stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
             kind = m.group(1).split()[0].capitalize()
             for line_no, rule, msg in body_problems(lines, stmts, first, end,
                                                     f"{component}.{name}", kind):

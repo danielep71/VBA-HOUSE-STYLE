@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-11
+
 ### Added
 
 - Daily traffic export (#52): `.github/workflows/daily-traffic.yml`, the
@@ -16,6 +18,67 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   fork, or a new referrer. Tests run its embedded scripts against fixtures;
   `docs/TRAFFIC.md` covers the App setup and key rotation; the README shows
   the clones, visitors and visits badges.
+- Checker: two WARN rules for the error handling pattern (#44).
+  `ErrorCapture` reports, in the `ERROR HANDLER` section, a first statement
+  after the error label that does not read `Err`, and a statement that does
+  not read `Err` before the last one that does (a cleanup call or
+  `On Error` there loses the error). A nested block counts as one statement,
+  by its opening line, so `Select Case Err.Number` is a capture.
+  `RaiseSource` reports, in a procedure that declares `PROC_NAME`, an
+  `Err.Raise` whose source (second argument or `Source:=`, also on a
+  continuation line) is missing or is not `PROC_NAME`. Both rules are in the
+  `SKILL.md` table and can be suppressed with `--ignore` and `style-ignore:`.
+- Checker: WARN rule `ContinuationIndent` (#45). Inside a procedure, a
+  statement continued with ` _` must put every continuation line 4 spaces
+  right of its first line. One finding per statement, on the first wrong
+  line; `style-ignore:` goes on the last line of the statement. Arguments
+  aligned under an opening parenthesis are now reported (`--ignore
+  ContinuationIndent` keeps the old behaviour); continued comments,
+  module-level declarations and `#If` blocks are not checked.
+- Checker: WARN rule `SetNothing` (#46). A local variable (`Dim` in the
+  procedure) assigned with `Set` to an object must be released with
+  `Set <name> = Nothing` in `EXIT PROCEDURE`, or, without that section,
+  after its last `Set`. Reported on the `Dim` line; `Static`, module-level
+  variables, locals of `Static` procedures, parameters, the function's
+  return value, `For Each` counters and variables never set are not
+  checked.
+- Release workflow (#47): pushing a tag `vX.Y.Z` runs
+  `.github/workflows/release.yml`. `tools/release_check.py` checks that the
+  tag names the `plugin.json` version and that `CHANGELOG.md` has one dated
+  `[X.Y.Z]` section; the job builds the ZIP and creates the GitHub Release,
+  marked as latest, with that section as notes and the ZIP attached. It
+  stops without changes when a check fails or the Release exists. Only the
+  publish job has `contents: write`. A pull request that changes the
+  workflow or the script, and a manual dispatch, run a dry run that uploads
+  the notes and the ZIP as an artifact. CI runs the script's self-tests.
+  README lists the release steps; the tag stays manual.
+- `.github/dependabot.yml` (#47): weekly update PRs for the Actions, grouped
+  and labelled `ci`.
+- Wiki pages (#50), kept in `wiki/` as their reviewed source and published
+  by hand to the repository wiki: Home, Installation, Before and after (a messy routine and
+  the same routine in the house style, both run through the checker),
+  Checker, CI integration (workflow, failing on warnings, checking only the
+  changed files, adopting the style on legacy code one rule at a time), FAQ
+  and Release process, with a sidebar and a footer. They link to the README
+  and `SKILL.md` instead of copying the rule table. The README links to the
+  wiki and lists publishing it as the last release step.
+- README banner and social preview (#61, #51): `assets/readme-banner.jpg`
+  at the top of the README, and `assets/social-preview.jpg` (1280x640), the
+  image uploaded as the repository's social preview.
+
+### Changed
+
+- CI pins every Action to a commit SHA, like the other workflows, and checks
+  out without persisted credentials (#47).
+- README reviewed against the checker and `SKILL.md` (#48): a short intro
+  and a quick start at the top; one **Install** section (claude.ai, ZIP from
+  the GitHub Release, local copy); the checker's exit codes (`0`, `1`, `2`),
+  `--max-line` and a rule summary that covers all 50 rules, with the full
+  table left in `SKILL.md`; the workflow example on `actions/checkout@v7`
+  and `actions/setup-python@v7`; the release steps also raise the example's
+  `ref:`. Fixes: the Python badge says 3.9+ (the checker fails on 3.8); the
+  local install now creates `~\.claude\skills` before copying (without it
+  the skill files landed loose in that folder) and can be re-run.
 
 ## [1.7.0] - 2026-12-10
 
