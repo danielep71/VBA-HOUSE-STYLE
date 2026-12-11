@@ -540,6 +540,18 @@ class CheckerTest(unittest.TestCase):
                                 "        ErrorDescription = Err.Description")
         self.assertFinding(findings, "statement before the last Err capture")
 
+    def test_two_conditional_regions_are_silent(self) -> None:
+        capture = ["    'Capture the error number", "        ErrorNumber = Err.Number"]
+        cleanup = ["    'Suppress cleanup errors", "        On Error Resume Next"]
+        # Complementary conditions: every compiled handler captures first.
+        findings = self.handler("#If VBA7 Then", *capture, "#End If",
+                                "#If Not VBA7 Then", *capture, "#End If", *cleanup)
+        self.assertNoFinding(findings, "does not read Err")
+        # Two regions are not read at all, even when one way breaks the rule.
+        findings = self.handler("#If VBA7 Then", *cleanup, "#End If",
+                                "#If Win64 Then", *capture, "#End If", *capture)
+        self.assertNoFinding(findings, "does not read Err")
+
     def test_unbalanced_conditional_handler_is_silent(self) -> None:
         capture = ["    'Capture the error number", "        ErrorNumber = Err.Number"]
         cleanup = ["    'Suppress cleanup errors", "        On Error Resume Next"]

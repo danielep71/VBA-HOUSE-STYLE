@@ -312,11 +312,12 @@ alone), and a statement that does not read `Err` before the last one that
 does: a cleanup call or `On Error` there clears `Err` before it is read. A
 nested block counts as one statement, by its opening line, so
 `Select Case Err.Number` is a capture, while an `If` block that reads `Err`
-only inside is not one. A handler with `#If` ... `#End If` is read once for
-each way through its branches, as the compiler sees it. `RaiseSource`
-reports, in a procedure that declares `PROC_NAME`, an `Err.Raise` whose
-source (the second argument, or `Source:=`) is missing or is not
-`PROC_NAME`, also when the call is continued over several lines.
+only inside is not one. A handler with one `#If` ... `#End If` region is
+read once for each of its branches, as the compiler sees it; a handler with
+two or more regions is not checked. `RaiseSource` reports, in a procedure
+that declares `PROC_NAME`, an `Err.Raise` whose source (the second
+argument, or `Source:=`) is missing or is not `PROC_NAME`, also when the
+call is continued over several lines.
 
 ## 7. Statement-level conventions
 

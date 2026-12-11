@@ -577,10 +577,10 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     label of the first On Error GoTo are read at the handler's own level; a
     nested block counts as one statement, by its opening line. The first must
     read Err, and every statement before the last one that reads Err (inside
-    a block too) must read it as well. Each way through the #If ... #End If
-    branches of the handler is read on its own, as the compiler sees it. A
+    a block too) must read it as well. Each branch of one #If ... #End If
+    region in the handler is read on its own, as the compiler sees it. A
     handler that cannot be read (blocks that do not balance, a line that
-    cannot be classified, more than CC_VARIANTS ways) is not reported.
+    cannot be classified, two or more #If regions) is not reported.
 
     RaiseSource: in a procedure that declares PROC_NAME, the source argument
     of each Err.Raise (second positional, or Source:=) must be PROC_NAME."""
@@ -613,49 +613,31 @@ def handler_problems(lines: list[str], stmts: list[tuple[int, str]], first: int,
     return out
 
 
-CC_VARIANTS = 64
 CC_ELSE_RE = re.compile(r"#\s*Else(If\b|\s*$)", re.I)
 
 
 def conditional_variants(items: list[tuple[int, str]]) -> list[list[tuple[int, str]]] | None:
-    """The ways through the #If ... #ElseIf ... #Else ... #End If branches of
-    items, (line index, code) pairs, each without the directive lines; an #If
-    without #Else can also skip all its branches. None when the directives do
-    not balance or there are more than CC_VARIANTS ways."""
-    pos = 0
-
-    def seq(top: bool) -> list[list[tuple[int, str]]] | None:
-        nonlocal pos
-        ways: list[list[tuple[int, str]]] = [[]]
-        while pos < len(items):
-            code = items[pos][1]
-            if CC_ELSE_RE.match(code) or CC_END_IF_RE.match(code):
-                return None if top else ways
-            pos += 1
-            if not CC_IF_RE.match(code):
-                if not code.startswith("#"):
-                    ways = [w + [items[pos - 1]] for w in ways]
-                continue
-            branches: list[list[tuple[int, str]]] = []
-            has_else = False
-            while True:
-                inner = seq(False)
-                if inner is None or pos >= len(items):
-                    return None
-                branches += inner
-                code = items[pos][1]
-                pos += 1
-                if CC_END_IF_RE.match(code):
-                    break
-                has_else = has_else or not re.match(r"#\s*ElseIf\b", code, re.I)
-            if not has_else:
-                branches.append([])
-            ways = [w + b for w in ways for b in branches]
-            if len(ways) > CC_VARIANTS:
-                return None
-        return ways if top else None
-
-    return seq(True)
+    """The ways through the one #If ... #ElseIf ... #Else ... #End If region
+    of items, (line index, code) pairs, each without the directive lines; an
+    #If without #Else can also skip all its branches. None when the
+    directives do not balance or there is more than one #If region, whose
+    conditions may depend on each other (#If VBA7, then #If Not VBA7)."""
+    marks = [n for n, (_, code) in enumerate(items) if code.startswith("#")
+             and (CC_IF_RE.match(code) or CC_ELSE_RE.match(code) or CC_END_IF_RE.match(code))]
+    plain = [item for item in items if not item[1].startswith("#")]
+    if not marks:
+        return [plain]
+    kinds = [items[n][1] for n in marks]
+    if not CC_IF_RE.match(kinds[0]) or not CC_END_IF_RE.match(kinds[-1]) \
+            or any(CC_IF_RE.match(k) or CC_END_IF_RE.match(k) for k in kinds[1:-1]):
+        return None
+    before = [item for item in items[:marks[0]] if not item[1].startswith("#")]
+    after = [item for item in items[marks[-1] + 1:] if not item[1].startswith("#")]
+    branches = [[item for item in items[a + 1:b] if not item[1].startswith("#")]
+                for a, b in zip(marks, marks[1:])]
+    if not any(re.match(r"#\s*Else\s*$", k, re.I) for k in kinds):
+        branches.append([])
+    return [before + branch + after for branch in branches]
 
 
 def capture_problems(body: list[tuple[int, str]], goto: str) -> list[tuple[int, str, str]]:

@@ -8,10 +8,11 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 ### Fixed
 
 - Checker: two WARN false positives found by review after the 1.8.0 merges
-  (#66). `ErrorCapture` reads a handler with `#If` ... `#End If` once for
-  each way through its branches, so branches that each capture `Err` and
+  (#66). `ErrorCapture` reads a handler with one `#If` ... `#End If` region
+  once for each of its branches, so branches that each capture `Err` and
   then run `On Error` are no longer reported; a branch out of the pattern
-  still is. `ContinuationIndent` treats every line continued from a comment
+  still is. A handler with two or more regions, whose conditions may depend
+  on each other, is not checked. `ContinuationIndent` treats every line continued from a comment
   ending in ` _` as comment, so a continued statement written inside such a
   comment is no longer reported.
 
