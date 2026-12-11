@@ -4,7 +4,7 @@ The image GitHub shows when a link to the repository is shared.
 
 | File | Content |
 | --- | --- |
-| `social-preview.svg` | Source. It holds the title, the About description as tagline, one real checker finding with the counts of the sample module from the wiki's Before-and-after page, and four characteristics. Its layout matches the preview images of the owner's other projects. |
+| `social-preview.svg` | Source, in the look of the owner's VBA-PROBABILITY-DISTRIBUTIONS preview: dark background, green-to-blue glow, a large title and a `VBA { }` badge. It holds the About description, the start of `CountMatches` in the house style (from the wiki's Before-and-after page), the checker's real result on that module (`0 error(s)`), and bars falling from its 20 warnings before formatting to 0. It has no third-party logos. |
 | `social-preview.png` | 1280 x 640 PNG rendered from the SVG; the file uploaded in Settings |
 
 ## Render
@@ -23,8 +23,9 @@ $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
   --screenshot="$PWD\docs\social-preview.png" "$PWD\docs\social-preview.svg"
 ```
 
-The committed PNG uses the DejaVu fonts. Where they are not installed, the
-SVG's fallback fonts apply and the image differs slightly.
+The committed PNG uses the Inter, Inter Display and JetBrains Mono fonts.
+Where they are not installed, the SVG's fallback fonts apply and the image
+differs slightly.
 
 ## Upload
 
@@ -39,5 +40,5 @@ link-preview tool.
 Update the SVG, render the PNG again and upload it when any of these change:
 
 - the About description;
-- the number of checker rules;
-- the minimum Python version.
+- the `CountMatches` example on the wiki's Before-and-after page, or its
+  checker counts (20 warnings before, 0 after).
