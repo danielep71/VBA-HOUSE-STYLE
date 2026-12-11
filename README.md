@@ -219,7 +219,9 @@ vba-house-style/
 │   └── workflows/                  ⚙️ CI, release, label sync, label drift, traffic
 ├── docs/
 │   ├── ISSUE_LABELS.md             📋 how the labels are used
-│   └── TRAFFIC.md                  📈 traffic history and the traffic App
+│   ├── TRAFFIC.md                  📈 traffic history and the traffic App
+│   ├── social-preview.html         🖼️ source of the social preview image
+│   └── social-preview.png          🖼️ the image uploaded in Settings
 ├── skills/
 │   └── vba-house-style/
 │       ├── SKILL.md                📘 the rules and the workflow

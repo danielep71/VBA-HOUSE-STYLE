@@ -3,3 +3,4 @@
 *.cls text eol=crlf
 *.frm text eol=crlf
 *.frx binary
+*.png binary
