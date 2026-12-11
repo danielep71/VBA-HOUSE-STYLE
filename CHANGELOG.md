@@ -57,6 +57,15 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 - CI pins every Action to a commit SHA, like the other workflows, and checks
   out without persisted credentials (#47).
+- README reviewed against the checker and `SKILL.md` (#48): a short intro
+  and a quick start at the top; one **Install** section (claude.ai, ZIP from
+  the GitHub Release, local copy); the checker's exit codes (`0`, `1`, `2`),
+  `--max-line` and a rule summary that covers all 50 rules, with the full
+  table left in `SKILL.md`; the workflow example on `actions/checkout@v7`
+  and `actions/setup-python@v7`; the release steps also raise the example's
+  `ref:`. Fixes: the Python badge says 3.9+ (the checker fails on 3.8); the
+  local install now creates `~\.claude\skills` before copying (without it
+  the skill files landed loose in that folder) and can be re-run.
 
 ## [1.7.0] - 2026-12-10
 
