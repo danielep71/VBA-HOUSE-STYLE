@@ -60,6 +60,12 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   and Release process, with a sidebar and a footer. They link to the README
   and `SKILL.md` instead of copying the rule table. The README links to the
   wiki and lists publishing it as the last release step.
+- Social preview image (#51): `docs/social-preview.png`, 1280x640, rendered
+  from `docs/social-preview.svg` in the look of the owner's
+  VBA-PROBABILITY-DISTRIBUTIONS preview. It shows the About description, a
+  procedure in the house style and the checker's result on it, with no
+  third-party logos. `docs/SOCIAL_PREVIEW.md` has the render commands, the
+  upload steps and when to update the image.
 
 ### Changed
 

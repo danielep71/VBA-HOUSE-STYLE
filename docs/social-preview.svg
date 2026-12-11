@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
+  <!--
+    Source of docs/social-preview.png. The text is the repository's About
+    description. How to render and upload the PNG: docs/SOCIAL_PREVIEW.md.
+  -->
+  <title id="t">VBA-HOUSE-STYLE</title>
+  <desc id="d">Claude skill for a VBA house style: formats, documents and reviews exported .bas/.cls/.frm, with a style checker.</desc>
+  <style>text, tspan { white-space: pre; }</style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#020814"/>
+      <stop offset="0.55" stop-color="#05122a"/>
+      <stop offset="1" stop-color="#071a3a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#1b6dff" stop-opacity="0.32"/>
+      <stop offset="0.6" stop-color="#14c08a" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#14c08a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1de9a6"/>
+      <stop offset="1" stop-color="#2f7bff"/>
+    </linearGradient>
+    <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1de9a6"/>
+      <stop offset="1" stop-color="#2f7bff" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="neonV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1de9a6"/>
+      <stop offset="1" stop-color="#1de9a6" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9c6d8"/>
+    </linearGradient>
+    <linearGradient id="fadeRight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.82" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fadeUp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="panelFade"><rect x="690" y="60" width="560" height="340" fill="url(#fadeRight)"/></mask>
+    <mask id="dotFade"><rect x="560" y="470" width="720" height="170" fill="url(#fadeUp)"/></mask>
+    <clipPath id="panelClip"><rect x="692" y="62" width="556" height="336" rx="13"/></clipPath>
+    <pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse">
+      <circle cx="5.5" cy="5.5" r="1.5" fill="#2f8bff"/>
+    </pattern>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#2f7bff" stroke-opacity="0.13" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softglow" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- background -->
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect x="640" y="0" width="640" height="470" fill="url(#grid)"/>
+  <ellipse cx="980" cy="240" rx="420" ry="300" fill="url(#halo)"/>
+
+  <!-- dotted wave -->
+  <path d="M560 640 C 700 560, 820 600, 940 548 S 1160 470, 1280 500 V 640 Z"
+        fill="url(#dots)" mask="url(#dotFade)" opacity="0.9"/>
+
+  <!-- warnings falling to zero -->
+  <g fill="url(#barGrad)" opacity="0.85" filter="url(#softglow)">
+    <rect x="664" y="532.0" width="11" height="96.0" rx="2"/>
+    <rect x="680" y="541.6" width="11" height="86.4" rx="2"/>
+    <rect x="696" y="536.8" width="11" height="91.2" rx="2"/>
+    <rect x="712" y="551.2" width="11" height="76.8" rx="2"/>
+    <rect x="728" y="560.8" width="11" height="67.2" rx="2"/>
+    <rect x="744" y="556.0" width="11" height="72.0" rx="2"/>
+    <rect x="760" y="570.4" width="11" height="57.6" rx="2"/>
+    <rect x="776" y="580.0" width="11" height="48.0" rx="2"/>
+    <rect x="792" y="584.8" width="11" height="43.2" rx="2"/>
+    <rect x="808" y="594.4" width="11" height="33.6" rx="2"/>
+    <rect x="824" y="599.2" width="11" height="28.8" rx="2"/>
+    <rect x="840" y="608.8" width="11" height="19.2" rx="2"/>
+    <rect x="856" y="613.6" width="11" height="14.4" rx="2"/>
+    <rect x="872" y="618.4" width="11" height="9.6" rx="2"/>
+    <rect x="888" y="623.2" width="11" height="4.8" rx="2"/>
+    <rect x="904" y="625.0" width="11" height="3.0" rx="2"/>
+  </g>
+
+  <!-- badge -->
+  <g filter="url(#glow)">
+    <rect x="52" y="38" width="118" height="110" rx="14" fill="#04101f" stroke="#1de9a6" stroke-width="3"/>
+  </g>
+  <g font-family="Inter, Segoe UI, DejaVu Sans, Arial, sans-serif" text-anchor="middle">
+    <text x="111" y="88" font-size="36" font-weight="800" fill="#ffffff">VBA</text>
+    <text x="111" y="128" font-family="JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" font-size="30" font-weight="700" fill="#1de9a6">{ }</text>
+  </g>
+  <g stroke-linecap="round" filter="url(#softglow)">
+    <line x1="204" y1="62" x2="290" y2="62" stroke="#1de9a6" stroke-width="4"/>
+    <line x1="204" y1="86" x2="452" y2="86" stroke="#25c9c4" stroke-width="4"/>
+    <line x1="204" y1="110" x2="400" y2="110" stroke="#1de9a6" stroke-opacity="0.7" stroke-width="4"/>
+    <line x1="204" y1="134" x2="350" y2="134" stroke="#1de9a6" stroke-opacity="0.45" stroke-width="4"/>
+  </g>
+
+  <!-- accent bar -->
+  <rect x="44" y="184" width="5" height="330" rx="2.5" fill="url(#neonV)" filter="url(#softglow)"/>
+
+  <!-- title -->
+  <g font-family="Inter Display, Inter, Segoe UI, DejaVu Sans, Arial, sans-serif" font-weight="900" fill="url(#title)" transform="translate(76 0) scale(0.84 1)">
+    <text x="0" y="272" font-size="104" letter-spacing="-1">VBA-HOUSE-</text>
+    <text x="0" y="372" font-size="104" letter-spacing="-1">STYLE</text>
+  </g>
+
+  <!-- tagline -->
+  <g font-family="Inter, Segoe UI, DejaVu Sans, Arial, sans-serif">
+    <text x="78" y="432" font-size="31" font-weight="600" fill="#1de9a6">Formats, documents and reviews</text>
+    <text x="78" y="472" font-size="31" font-weight="600" fill="#1de9a6">exported .bas/.cls/.frm</text>
+
+    <g transform="translate(104 528)" filter="url(#softglow)">
+      <polygon points="0,-26 22.5,-13 22.5,13 0,26 -22.5,13 -22.5,-13" fill="#04101f" stroke="#1de9a6" stroke-width="2.5"/>
+    </g>
+    <text x="104" y="535" font-family="JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" font-size="19" font-weight="700" fill="#1de9a6" text-anchor="middle">{ }</text>
+    <text x="146" y="522" font-size="21" fill="#eef3fa">Claude skill for a VBA house style,</text>
+    <text x="146" y="550" font-size="21" fill="#eef3fa">with a style checker.</text>
+
+    <rect x="78" y="584" width="3" height="26" fill="#2f8bff"/>
+    <text x="94" y="604" font-size="19" fill="#4ea8ff">79-column banners  ·  nine-field headers  ·  CI annotations</text>
+  </g>
+
+  <!-- editor panel -->
+  <g filter="url(#glow)">
+    <rect x="690" y="60" width="560" height="340" rx="14" fill="#041022" fill-opacity="0.92" stroke="url(#neon)" stroke-width="2.5"/>
+  </g>
+  <g clip-path="url(#panelClip)">
+    <rect x="692" y="62" width="556" height="34" fill="#0a1b36"/>
+    <circle cx="716" cy="79" r="5.5" fill="#1de9a6" fill-opacity="0.8"/>
+    <circle cx="736" cy="79" r="5.5" fill="#2f8bff" fill-opacity="0.8"/>
+    <circle cx="756" cy="79" r="5.5" fill="#7a8aa6" fill-opacity="0.6"/>
+    <text x="782" y="84" font-family="JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" font-size="14" fill="#8aa0bd">M_Sales.bas</text>
+    <g mask="url(#panelFade)" font-family="JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" font-size="15.5" fill="#d6e2f0">
+      <text x="712" y="126"><tspan fill="#4ea8ff">Public Function</tspan> <tspan fill="#f3e3a0">CountMatches</tspan>( _</text>
+      <text x="712" y="149">    <tspan fill="#4ea8ff">ByVal</tspan> Sheet <tspan fill="#4ea8ff">As</tspan> Worksheet, _</text>
+      <text x="712" y="172">    <tspan fill="#4ea8ff">ByVal</tspan> SearchText <tspan fill="#4ea8ff">As String</tspan>) <tspan fill="#4ea8ff">As Long</tspan></text>
+      <g fill="#3fd68f">
+        <text x="712" y="195">'</text>
+        <text x="712" y="218">'------------------------------------------------------------------------------</text>
+        <text x="712" y="241">'                                COUNT MATCHES</text>
+        <text x="712" y="264">'------------------------------------------------------------------------------</text>
+        <text x="712" y="287">' PURPOSE</text>
+        <text x="712" y="310">'   Counts the used rows whose cell in one column contains a text</text>
+        <text x="712" y="333">'</text>
+        <text x="712" y="356">' WHY THIS EXISTS</text>
+        <text x="712" y="379">'   The sales report needs the number of rows that name a product</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- checker result chip -->
+  <g filter="url(#glow)">
+    <rect x="880" y="430" width="350" height="92" rx="14" fill="#041022" fill-opacity="0.95" stroke="#1de9a6" stroke-opacity="0.75" stroke-width="2"/>
+  </g>
+  <circle cx="928" cy="476" r="24" fill="#1fb56f"/>
+  <path d="M916 476 l8 9 l16 -18" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Inter, Segoe UI, DejaVu Sans, Arial, sans-serif">
+    <text x="968" y="468" font-size="20" font-weight="700" fill="#1de9a6">check_vba_style.py</text>
+    <text x="968" y="498" font-family="JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" font-size="18" fill="#eef3fa">0 error(s)</text>
+  </g>
+</svg>
