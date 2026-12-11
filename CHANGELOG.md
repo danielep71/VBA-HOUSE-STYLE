@@ -61,9 +61,10 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   and `SKILL.md` instead of copying the rule table. The README links to the
   wiki and lists publishing it as the last release step.
 - Social preview image (#51): `docs/social-preview.png`, 1280x640, rendered
-  from `docs/social-preview.html` with the command in that file. It shows
-  the About description and a styled procedure from the wiki example; the
-  owner uploads it in Settings > General > Social preview.
+  from `docs/social-preview.svg` in the layout of the owner's other
+  projects' preview images. It shows the About description, one checker
+  finding and four characteristics. `docs/SOCIAL_PREVIEW.md` has the render
+  commands, the upload steps and when to update the image.
 
 ### Changed
 
