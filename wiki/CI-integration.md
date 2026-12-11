@@ -194,8 +194,23 @@ $rules = (python $check src\ |
 $rules
 ```
 
-Put that list in the workflow (`--ignore CompareMode,ComponentHeader,...`):
-from now on, a rule that is clean today stays clean.
+Put that list in the workflow, in the step that
+[fails on warnings too](#-fail-on-warnings-too): with the plain step, warnings
+never fail the job, so a cleared rule could come back unnoticed.
+
+```yaml
+      - name: Check the VBA house style (warnings fail)
+        shell: bash
+        run: |
+          python .vba-house-style/skills/vba-house-style/scripts/check_vba_style.py --format github --ignore CompareMode,ComponentHeader,LocalName src | tee findings.txt
+          if grep -q '^::warning' findings.txt; then
+            echo "::error::VBA style warnings found"
+            exit 1
+          fi
+```
+
+From now on, a rule that is not in the list fails the job as soon as it
+fires: a rule that is clean today stays clean.
 
 ### 4️⃣ Remove one rule per pull request
 
