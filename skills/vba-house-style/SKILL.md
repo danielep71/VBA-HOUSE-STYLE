@@ -312,10 +312,12 @@ alone), and a statement that does not read `Err` before the last one that
 does: a cleanup call or `On Error` there clears `Err` before it is read. A
 nested block counts as one statement, by its opening line, so
 `Select Case Err.Number` is a capture, while an `If` block that reads `Err`
-only inside is not one. `RaiseSource` reports, in a procedure that declares
-`PROC_NAME`, an `Err.Raise` whose source (the second argument, or
-`Source:=`) is missing or is not `PROC_NAME`, also when the call is
-continued over several lines.
+only inside is not one. A handler with one `#If` ... `#End If` region is
+read once for each of its branches, as the compiler sees it; a handler with
+two or more regions is not checked. `RaiseSource` reports, in a procedure
+that declares `PROC_NAME`, an `Err.Raise` whose source (the second
+argument, or `Source:=`) is missing or is not `PROC_NAME`, also when the
+call is continued over several lines.
 
 ## 7. Statement-level conventions
 
@@ -339,8 +341,9 @@ continued over several lines.
   with ` _` whose continuation lines are not all at the column of its first
   line plus 4 (one finding per statement, on its first wrong line; a
   `style-ignore:` directive goes on the last line). Arguments aligned under
-  an opening parenthesis are reported; continued comments, module-level
-  declarations and statements inside `#If` ... `#End If` are not checked.
+  an opening parenthesis are reported; continued comments (with every line
+  they continue), module-level declarations and statements inside `#If` ...
+  `#End If` are not checked.
 - Local variables: PascalCase, descriptive (`NormalizedHoverMode`,
   `ShapeIndex`), no Hungarian prefixes; object variables released with
   `Set x = Nothing` in the exit/cleanup path. The checker reports a `Dim` or
