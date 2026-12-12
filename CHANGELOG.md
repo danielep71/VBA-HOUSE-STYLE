@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-12
+
 ### Fixed
 
 - Checker: two WARN false positives found by review after the 1.8.0 merges
@@ -12,21 +14,26 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   once for each of its branches, so branches that each capture `Err` and
   then run `On Error` are no longer reported; a branch out of the pattern
   still is. A handler with two or more regions, whose conditions may depend
-  on each other, is not checked. `ContinuationIndent` treats every line continued from a comment
-  ending in ` _` as comment, so a continued statement written inside such a
-  comment is no longer reported.
+  on each other, is not checked. `ContinuationIndent` treats every line
+  continued from a comment ending in ` _` as comment, so a continued
+  statement written inside such a comment is no longer reported.
+
+### Changed
+
+- CI and the label workflows use `actions/setup-node` v7.2.0, pinned to its
+  commit SHA (#65, Dependabot).
 
 ## [1.8.0] - 2026-12-11
 
 ### Added
 
-- Daily traffic export (#52): `.github/workflows/daily-traffic.yml`, the
-  same workflow as K-SACCR, keeps the traffic history beyond GitHub's 14
-  days. It reads the traffic API with a short-lived token of the traffic
-  GitHub App (`analytics` environment, `Administration: read`), appends CSV
-  snapshots and shields.io badge files to the orphan `traffic-history`
-  branch, and opens a **P3** alert issue on a views spike, a new star or
-  fork, or a new referrer. Tests run its embedded scripts against fixtures;
+- Daily traffic export (#52): `.github/workflows/daily-traffic.yml` keeps
+  the traffic history beyond GitHub's 14 days. It reads the traffic API
+  with a short-lived token of the traffic GitHub App (`analytics`
+  environment, `Administration: read`), appends CSV snapshots and
+  shields.io badge files to the orphan `traffic-history` branch, and opens
+  a **P3** alert issue on a views spike, a new star or fork, or a new
+  referrer. Tests run its embedded scripts against fixtures;
   `docs/TRAFFIC.md` covers the App setup and key rotation; the README shows
   the clones, visitors and visits badges.
 - Checker: two WARN rules for the error handling pattern (#44).
