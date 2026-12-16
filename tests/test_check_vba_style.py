@@ -21,7 +21,7 @@ spec = importlib.util.spec_from_file_location(
 cvs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cvs)
 
-BANNER = "'" + "-" * 78
+BANNER = "'" + "-" * 79
 FIELD_TEXT = {f: "None" for f in cvs.FIELDS}
 FIELD_TEXT["UPDATED"] = "2026-01-15"
 FIELD_TEXT["RETURNS"] = "Nothing"
@@ -61,7 +61,7 @@ HANDLER = ("ERROR HANDLER", ["ErrorHandler:", "    'Raise a descriptive error",
 
 
 def procedure(signature: str, fields: list[str], code_lines: int = 1) -> list[str]:
-    title = "'" + " " * 35 + "DO WORK"
+    title = "'" + " " * 36 + "DO WORK"
     code = ["        Debug.Print 1"] * code_lines
     return [signature, ""] + header(fields, title) + [""] + code + ["", "End Sub"]
 
@@ -118,9 +118,22 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "ERROR tab character")
         self.assertFinding(findings, "ERROR trailing whitespace")
 
+    def test_banner_of_80_characters_passes(self) -> None:
+        self.assertEqual(len(BANNER), 80)
+        findings = self.run_check(module("M_Test", [BANNER, "' PRIVATE STATE", BANNER]))
+        self.assertNoFinding(findings, "BannerWidth")
+        self.assertNoFinding(findings, "banner is")
+
+    def test_banners_of_79_and_81_characters_are_reported(self) -> None:
+        for width in (79, 81):
+            for char in "-=":
+                with self.subTest(width=width, char=char):
+                    findings = self.run_check(module("M_Test", ["'" + char * (width - 1)]))
+                    self.assertFinding(findings, f"ERROR banner is {width} chars, expected 80")
+
     def test_short_banner(self) -> None:
         findings = self.run_check(module("M_Test", ["'" + "-" * 70]))
-        self.assertFinding(findings, "ERROR banner is 71 chars, expected 79")
+        self.assertFinding(findings, "ERROR banner is 71 chars, expected 80")
 
     # Headers.
     def test_missing_component_header(self) -> None:
@@ -366,7 +379,7 @@ class CheckerTest(unittest.TestCase):
     # Body sections.
     def sections(self, *parts: tuple[str, list[str]],
                  signature: str = "Public Sub M_Test_Run()",
-                 title: str = "'" + " " * 35 + "DO WORK", blank: bool = True) -> list[str]:
+                 title: str = "'" + " " * 36 + "DO WORK", blank: bool = True) -> list[str]:
         proc = [signature, ""] + header(cvs.FIELDS, title) + ([""] if blank else [])
         for name, code in parts:
             proc += [BANNER, f"' {name}", BANNER] + code + [""]
@@ -644,7 +657,7 @@ class CheckerTest(unittest.TestCase):
                 "    'Raise a descriptive error",
                 '        Err.Raise Err.Number, "M_Test.Run", "Run failed"']
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         for name, lines in (DECLARE, INIT, TASK, EXIT,
                             ("ERROR HANDLER", ["ErrorHandler:"] + code)):
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
@@ -882,16 +895,16 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, 'WARN M_Test_A: procedure title "Do Work" is not UPPERCASE')
 
     def test_title_not_centered_warns(self) -> None:
-        for lead in (0, 1, 34, 36):
+        for lead in (0, 1, 35, 37):
             with self.subTest(lead=lead):
                 findings = self.body_with(title="'" + " " * lead + "DO WORK")
                 self.assertFinding(findings, f'procedure title "DO WORK" is not centered '
-                                             f"({lead} leading spaces, expected 35)")
+                                             f"({lead} leading spaces, expected 36)")
 
     def test_centered_titles_of_odd_and_even_length_are_silent(self) -> None:
-        for title in ("DO WORK", "DO WORKS", "A", "X" * 78):
+        for title in ("DO WORK", "DO WORKS", "A", "X" * 79):
             with self.subTest(title=title):
-                lead = (78 - len(title)) // 2
+                lead = (79 - len(title)) // 2
                 findings = self.body_with(title="'" + " " * lead + title)
                 self.assertNoFinding(findings, "procedure title")
 
@@ -1082,7 +1095,7 @@ class CheckerTest(unittest.TestCase):
         WORK section holding code, and the line number of its first line."""
         path = self.dir / "M_Test.bas"
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         for name, lines in (declare, ("DO WORK", list(code))):
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
         text = module("M_Test", proc + ["End Sub"])
@@ -1160,7 +1173,7 @@ class CheckerTest(unittest.TestCase):
     def test_procedure_wrapped_in_conditional_compilation_is_silent(self) -> None:
         path = self.dir / "M_Test.bas"
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""] \
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""] \
             + [BANNER, "' DO WORK", BANNER, "    'Report the totals",
                "        Debug.Print 1, _", "                2", "", "End Sub"]
         for body, reported in ((proc, True), (["#If VBA7 Then"] + proc + ["#End If"], False),
@@ -1186,7 +1199,7 @@ class CheckerTest(unittest.TestCase):
         whose DECLARE holds dims, and the line number of each dim in
         self.dim_at."""
         path = self.dir / "M_Test.bas"
-        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         declare = ("DECLARE", [DECLARE[1][0], ""] + dims)
         for name, lines in (declare,) + parts:
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
@@ -1331,7 +1344,7 @@ class CheckerTest(unittest.TestCase):
                      fields: list[str] | None = None, end: str = "End Sub",
                      component: list[str] | None = None, name: str = "M_Test",
                      suffix: str = ".bas") -> list[str]:
-        title = "'" + " " * 35 + "DO WORK"
+        title = "'" + " " * 36 + "DO WORK"
         gap = [] if " _\r\n" in signature else [""]
         proc = [signature] + gap + header(fields or cvs.FIELDS, title, text) + [
             "", "        Debug.Print 1", "", end]
@@ -1545,7 +1558,7 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "M_Test_A: 0 blank lines before End Sub, expected 1")
 
     def test_section_banner_spacing_warns_once_per_kind(self) -> None:
-        proc = ["Public Sub M_Test_Run()", ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK")
+        proc = ["Public Sub M_Test_Run()", ""] + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK")
         proc += [""]
         for name, code in (DECLARE, INIT, TASK):
             proc += [BANNER, f"' {name}", BANNER, ""] + code
@@ -1604,6 +1617,19 @@ class CheckerTest(unittest.TestCase):
         fixed = cvs.fix(raw)
         self.assertEqual(fixed, b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n'
                                 b'    Dim A As Long\r\n')
+
+    def test_fix_brings_uniform_banners_to_80_characters(self) -> None:
+        old = [b"'" + b"-" * 78, b"'" + b"=" * 78, b"'" + b"-" * 85, b"'-----  "]
+        raw = b'Attribute VB_Name = "M_Test"\r\n' + b"\r\n".join(old) + b"\r\n"
+        lines = cvs.fix(raw).split(b"\r\n")[1:-1]
+        self.assertEqual(lines, [b"'" + b"-" * 79, b"'" + b"=" * 79,
+                                 b"'" + b"-" * 79, b"'" + b"-" * 79])
+
+    def test_fix_leaves_other_lines_alone(self) -> None:
+        keep = [b"'-=-=-=-=-=-=-", b"' ---- notes", b"'----", b"    '" + b"-" * 78,
+                b'    Debug.Print "' + b"-" * 30 + b'"', b"'" + b"-" * 79]
+        raw = b'Attribute VB_Name = "M_Test"\r\n' + b"\r\n".join(keep) + b"\r\n"
+        self.assertEqual(cvs.fix(raw), raw)
 
     def test_fix_keeps_frm_designer_block(self) -> None:
         designer = b"VERSION 5.00\r\nBegin {C62A69F0} UF_Test \r\n\tCaption = 1   \r\nEnd\r\n"

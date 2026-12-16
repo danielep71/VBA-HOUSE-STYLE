@@ -59,7 +59,7 @@ code, and a FAQ.
 
 | | Rule | In short |
 |---|---|---|
-| 📏 | **Banners** | Every banner is exactly 79 characters: `'` plus 78 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
+| 📏 | **Banners** | Every banner is exactly 80 characters: `'` plus 79 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
 | 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header, and a `Public` or `Friend` one of at most 5 code lines a reduced `PURPOSE` · `INPUTS` · `RETURNS` · `ERROR POLICY` · `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
 | 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
@@ -73,17 +73,17 @@ An excerpt from [`M_Example.bas`](skills/vba-house-style/references/M_Example.ba
 the complete worked example:
 
 ```vb
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Example.M_Greeting_Build"
 
     Dim NormalizedName          As String       'Trimmed person name
     Dim ErrorNumber             As Long         'Captured error number
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a blank name
         If Len(NormalizedName) = 0 Then
             Err.Raise vbObjectError + EX_ERR_BLANK_NAME, PROC_NAME, _
@@ -116,7 +116,7 @@ are 50 rules: 7 ERROR, 43 WARN. In short:
 
 | Level | Covers |
 |---|---|
-| ❌ **ERROR** | CRLF line endings and a final CRLF · `VB_Name` = file name · `Option Explicit` · no tabs · no trailing whitespace · banners of 79 characters |
+| ❌ **ERROR** | CRLF line endings and a final CRLF · `VB_Name` = file name · `Option Explicit` · no tabs · no trailing whitespace · banners of 80 characters |
 | ⚠️ **WARN** | line length (`--max-line`, default 120; string contents and declaration comments not counted) · component and procedure headers (fields, order, indent, `UPDATED`, `RETURNS`, `INPUTS`) · titles and section labels · blank lines between procedures and around banners, header and `End` · body sections (`PROC_NAME`, `On Error GoTo` in `INITIALIZE`, error label, order, clean exit) · error handler (`Err` captured first, `Err.Raise` source, objects set to `Nothing`) · indentation and continuation lines · declarations (alignment, constant and local names) · statements (`Next` counter, `:`, compare mode, `ByVal`/`ByRef` and `As`, `vbNullString`, `Case Else`, explicit scope) |
 
 The full list, with what each rule reports, is in
@@ -125,8 +125,8 @@ WARN findings can be dropped everywhere with `--ignore RULE[,RULE...]`, or on
 one code line with a trailing comment that ends in `style-ignore: RULE[, RULE]`;
 ERROR findings never are.
 
-`--fix` touches whitespace and line endings only, never code, and skips the
-`.frm` designer block.
+`--fix` touches whitespace, line endings and the width of banner lines only,
+never code, and skips the `.frm` designer block.
 
 ### In a GitHub Actions workflow
 
@@ -231,7 +231,7 @@ vba-house-style/
 │       ├── references/
 │       │   └── M_Example.bas       🧪 a complete worked example
 │       └── scripts/
-│           └── check_vba_style.py  🔍 checker; --fix normalizes whitespace only
+│           └── check_vba_style.py  🔍 checker; --fix normalizes whitespace and banners only
 ├── tests/
 │   ├── test_check_vba_style.py     🧪 checker tests
 │   └── test_daily_traffic.py       🧪 traffic workflow tests

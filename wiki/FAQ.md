@@ -50,8 +50,10 @@ before, and needs a `Dim`.
 
 ### ❌ `BannerWidth`
 
-A banner line is `'` followed by exactly 78 dashes: 79 characters in all. A
+A banner line is `'` followed by exactly 79 dashes: 80 characters in all. A
 banner that a font or an editor made "look right" is often one dash short.
+`--fix` brings every banner made of one character (all dashes, or all `=`)
+to 80 characters; banners of 1.x, with 78 dashes, need only that.
 
 ### ⚠️ `HeaderMissing` on every procedure of a legacy module
 
@@ -84,11 +86,11 @@ parameters says `None`.
 
 ### ⚠️ `TitleCenter`
 
-The procedure title sits centered in the 78 columns after the apostrophe.
+The procedure title sits centered in the 79 columns after the apostrophe.
 Easiest fix: copy a title line from
 [`M_Example.bas`](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/references/M_Example.bas)
 and let Claude re-center it, or count: left padding is
-`(78 - length) / 2`, rounded down.
+`(79 - length) / 2`, rounded down.
 
 ## 🧱 Procedure body
 

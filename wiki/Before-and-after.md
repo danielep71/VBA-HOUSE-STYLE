@@ -75,9 +75,9 @@ Attribute VB_Name = "M_Sales"
 Option Explicit
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_Sales
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the rows of a sales sheet that mention a text
 '
@@ -104,21 +104,21 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-10
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Error numbers - CountMatches
     Private Const SL_ERR_BLANK          As Long = 1             'SearchText is blank
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                   COUNTING
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function CountMatches( _
@@ -126,9 +126,9 @@ Public Function CountMatches( _
     ByVal ColumnIndex As Long, _
     ByVal SearchText As String) As Long
 '
-'------------------------------------------------------------------------------
-'                                COUNT MATCHES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 COUNT MATCHES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the used rows whose cell in one column contains a text
 '
@@ -167,11 +167,11 @@ Public Function CountMatches( _
 '
 ' UPDATED
 '   2026-12-10
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Sales.CountMatches"
 
     Dim ScanRange               As Range        'Used range of the sheet
@@ -181,24 +181,24 @@ Public Function CountMatches( _
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a blank search text
         If Len(SearchText) = 0 Then
             Err.Raise vbObjectError + SL_ERR_BLANK, PROC_NAME, _
                 "SearchText cannot be blank"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT MATCHES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the used range once
         Set ScanRange = Sheet.UsedRange
     'Count and report the rows that contain the text
@@ -211,23 +211,23 @@ Public Function CountMatches( _
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the count
         CountMatches = MatchCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the range
         Set ScanRange = Nothing
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -255,7 +255,7 @@ No WARN line either: the formatted module is clean.
 | | Before | After | Rule | Why behavior is kept |
 |---|---|---|---|---|
 | 🧾 | no comments | component header + nine-field procedure header | `ComponentHeader`, `HeaderMissing` | comments only |
-| 📏 | no banners | 79-character banners, centered title, UPPERCASE sections | `BannerWidth`, `TitleCenter`, `LabelCase` | comments only |
+| 📏 | no banners | 80-character banners, centered title, UPPERCASE sections | `BannerWidth`, `TitleCenter`, `LabelCase` | comments only |
 | 🔓 | `function CountMatches(...)` | `Public Function CountMatches( _` | `Scope` | a procedure without a scope is already `Public` |
 | 🔒 | `Sheet As Worksheet` | `ByVal Sheet As Worksheet` | `ParamByVal` | the routine never assigns its parameters, so `ByRef` and `ByVal` act the same |
 | 🧱 | declarations and code mixed | `DECLARE`, `INITIALIZE`, `VALIDATE INPUTS`, `COUNT MATCHES`, `RETURN VALUE`, `EXIT PROCEDURE`, `ERROR HANDLER` | `DeclareMissing`, `OnErrorInit`, `ExitProcedure`, `SectionOrder` | same statements, same order |

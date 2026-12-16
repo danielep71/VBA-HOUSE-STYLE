@@ -1,6 +1,6 @@
 ---
 name: vba-house-style
-description: Format, write or review exported VBA source (.bas, .cls, .frm) in the house style - 79-column comment banners, a fixed nine-field documentation header on every module and procedure, DECLARE/INITIALIZE/.../EXIT PROCEDURE/ERROR HANDLER section banners, two-level statement indentation under one-line intent comments, column-aligned declarations, CRLF line endings. Use when the user asks to format, restyle, tidy, document or review VBA code, or writes new VBA in a repository that should follow this style.
+description: Format, write or review exported VBA source (.bas, .cls, .frm) in the house style - 80-column comment banners, a fixed nine-field documentation header on every module and procedure, DECLARE/INITIALIZE/.../EXIT PROCEDURE/ERROR HANDLER section banners, two-level statement indentation under one-line intent comments, column-aligned declarations, CRLF line endings. Use when the user asks to format, restyle, tidy, document or review VBA code, or writes new VBA in a repository that should follow this style.
 ---
 
 # VBA house style
@@ -52,7 +52,8 @@ ones.
    require a behavioral change (for example adding an error handler that
    changes what the caller sees), propose it instead of doing it.
 4. Run `python scripts/check_vba_style.py --fix <files>` to normalize
-   whitespace and line endings, then run it again in report mode until it is
+   whitespace, line endings and banner width, then run it again in report
+   mode until it is
    clean (or every remaining warning is a deliberate exception you can name;
    see "Rule IDs and suppression").
 5. Summarize what changed. Write header text in the repository's language
@@ -72,10 +73,10 @@ ones.
 
 ## 2. Banners
 
-Every banner line is exactly 79 characters: an apostrophe and 78 dashes.
+Every banner line is exactly 80 characters: an apostrophe and 79 dashes.
 
 ```
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ```
 
 A test-harness module may use `=` instead of `-` for its component header
@@ -87,17 +88,17 @@ Three banner kinds:
   title left-aligned after one space, UPPERCASE.
 
   ```
-  '------------------------------------------------------------------------------
+  '-------------------------------------------------------------------------------
   ' PRIVATE CONSTANTS
-  '------------------------------------------------------------------------------
+  '-------------------------------------------------------------------------------
   ```
 
   One blank line goes above a section banner and none below it: the first
   declaration, statement, comment or label follows the closing banner line
   directly.
 
-- **Procedure title banner**: title UPPERCASE, centered in the 78 columns
-  after the apostrophe (leading spaces = `(78 - len(title)) // 2`). The title
+- **Procedure title banner**: title UPPERCASE, centered in the 79 columns
+  after the apostrophe (leading spaces = `(79 - len(title)) // 2`). The title
   is a short verb phrase describing the procedure, not its identifier.
 
 - **Group banner** (separates families of procedures in a long module): an
@@ -106,11 +107,11 @@ Three banner kinds:
 
   ```
   '
-  '------------------------------------------------------------------------------
+  '-------------------------------------------------------------------------------
   '
   '                                   SETTINGS
   '
-  '------------------------------------------------------------------------------
+  '-------------------------------------------------------------------------------
   '
   ```
 
@@ -206,11 +207,11 @@ A file may add its own clearly named sections (for example
 <Signature>
                                   <- one blank line
 '                                 <- lone apostrophe
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           CENTERED TITLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE ... (nine fields, or compact) ... ' UPDATED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
                                   <- one blank line
 <body sections>
                                   <- one blank line
@@ -256,9 +257,9 @@ a one-line intent comment at 4 spaces (no space after `'`), and the code sits
 at 8 spaces. Nested blocks add 4 spaces per level from there.
 
 ```
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing owner form
         If OwnerForm Is Nothing Then
             Err.Raise vbObjectError + <PFX>_ERR_NO_OWNER, PROC_NAME, _
@@ -413,7 +414,7 @@ not a way to silence the checker.
 | `OptionExplicit` | ERROR | missing Option Explicit |
 | `Tab` | ERROR | tab character |
 | `TrailingSpace` | ERROR | trailing whitespace |
-| `BannerWidth` | ERROR | banner line not 79 characters |
+| `BannerWidth` | ERROR | banner line not 80 characters |
 | `LineLength` | WARN | line longer than --max-line |
 | `ComponentHeader` | WARN | no ' MODULE: / ' CLASS: component header |
 | `HeaderMissing` | WARN | header fields missing |
