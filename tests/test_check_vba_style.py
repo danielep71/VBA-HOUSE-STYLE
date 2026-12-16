@@ -250,6 +250,14 @@ class CheckerTest(unittest.TestCase):
             with self.subTest(tail=tail):
                 self.assertFinding(self.author_check(tail), fragment)
 
+    def test_author_field_label_is_reported(self) -> None:
+        for tail in (["' AUTHOR", "' Updated: 2026-01-15"],
+                     ["' AUTHOR", "'   Jane Doe", "'", "' Updated: 2026-01-15"]):
+            with self.subTest(tail=tail):
+                findings = self.author_check(tail)
+                self.assertFinding(findings, "AUTHOR label: write the Author line")
+                self.assertNoFinding(findings, "header missing")
+
     def test_updated_must_follow_author(self) -> None:
         apart = self.author_check(["' Author: Jane Doe", "'", "' Updated: 2026-01-15"])
         self.assertFinding(apart, "the Updated line must come right after the Author line")

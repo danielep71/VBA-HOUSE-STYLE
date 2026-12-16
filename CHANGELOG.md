@@ -15,8 +15,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   `RETURNS`, `ERROR POLICY` and these two lines. The author is free text and
   must not be empty; extra sections go before the Author line. Module and
   class headers keep `UPDATED`. New WARN rule `AuthorUpdated`: the old
-  `' UPDATED` label in a procedure header, an empty or misspelled Author
-  line, a misspelled Updated line, and an Updated line that is not right
+  `' UPDATED` label or an `' AUTHOR` label in a procedure header, an empty
+  or misspelled Author line, a misspelled Updated line, and an Updated line that is not right
   after the Author line; `UpdatedDate` also reads the Updated line.
   `SKILL.md` tells Claude to keep an existing author and, for a new
   procedure, to use the name the user gives or `git config user.name`.

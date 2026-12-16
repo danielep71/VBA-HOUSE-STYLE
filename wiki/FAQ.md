@@ -88,7 +88,8 @@ banner:
 ' Updated: 2026-12-16
 ```
 
-The rule reports the old `' UPDATED` label in a procedure header, an empty
+The rule reports the old `' UPDATED` label or an `' AUTHOR` label in a
+procedure header, an empty
 `Author`, a line not written exactly as `' Author: <name>` or
 `' Updated: YYYY-MM-DD`, and an Updated line that is not right after the
 Author line. To migrate, replace the two lines

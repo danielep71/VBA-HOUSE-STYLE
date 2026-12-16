@@ -360,8 +360,8 @@ def proc_labels(header: list[str]) -> list[str]:
 
 def author_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """The Author and Updated lines of the procedure header in
-    lines[first:last] (SKILL.md section 4): the old UPDATED label, an empty or
-    misspelled Author line, an Updated line that is misspelled, not a date or
+    lines[first:last] (SKILL.md section 4): the old UPDATED label, an AUTHOR
+    field label, an empty or misspelled Author line, an Updated line that is misspelled, not a date or
     not right after the Author line, as (line number, rule, message)."""
     out: list[tuple[int, str, str]] = []
     found: dict[str, int] = {}
@@ -369,6 +369,10 @@ def author_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
         line = lines[n].rstrip()
         if ("updated" in found or "legacy" in found) and BANNER_RE.match(line):
             break
+        if line == "' AUTHOR":
+            out.append((n + 1, "AuthorUpdated",
+                        "AUTHOR label: write the Author line as ' Author: <name>"))
+            continue
         if line == "' UPDATED":
             found["legacy"] = n
             out.append((n + 1, "AuthorUpdated", "old UPDATED label: end the header with "
