@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-16
+
 ### Changed
 
 - **Breaking:** every procedure header ends with two inline lines instead
