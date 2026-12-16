@@ -1,6 +1,6 @@
 ---
 name: vba-house-style
-description: Format, write or review exported VBA source (.bas, .cls, .frm) in the house style - 80-column comment banners, a fixed nine-field documentation header on every module and procedure, DECLARE/INITIALIZE/.../EXIT PROCEDURE/ERROR HANDLER section banners, two-level statement indentation under one-line intent comments, column-aligned declarations, CRLF line endings. Use when the user asks to format, restyle, tidy, document or review VBA code, or writes new VBA in a repository that should follow this style.
+description: Format, write or review exported VBA source (.bas, .cls, .frm) in the house style - 80-column comment banners, a fixed nine-field documentation header on every module and procedure (procedures end with inline Author and Updated lines), DECLARE/INITIALIZE/.../EXIT PROCEDURE/ERROR HANDLER section banners, two-level statement indentation under one-line intent comments, column-aligned declarations, CRLF line endings. Use when the user asks to format, restyle, tidy, document or review VBA code, or writes new VBA in a repository that should follow this style.
 ---
 
 # VBA house style
@@ -126,7 +126,8 @@ below, then a closing banner.
 
 Module, class and procedure headers all use the same fields, in this order,
 each a single-space-indented UPPERCASE label followed by text indented three
-spaces, with a lone `'` line between fields:
+spaces, with a lone `'` line between fields. A procedure header replaces
+`UPDATED` with the Author and Updated lines:
 
 1. `PURPOSE` - one or two sentences on what it does.
 2. `WHY THIS EXISTS` - the problem it solves or why it is shaped this way.
@@ -141,6 +142,25 @@ spaces, with a lone `'` line between fields:
 8. `NOTES` - design decisions, caveats, call examples (code examples indented
    7 spaces). `None` when there is nothing to say.
 9. `UPDATED` - the date of the last substantive change, `YYYY-MM-DD`.
+   Module and class headers only: a procedure header ends with the Author
+   and Updated lines instead (below).
+
+**Author and Updated lines.** Every procedure header, whatever its scope and
+length, ends with two inline lines, after a lone `'` line and right before
+the closing banner:
+
+```
+' Author: Jane Doe
+' Updated: 2026-12-16
+```
+
+`Author` is the name of the person responsible for the procedure, written
+after `' Author: ` (one space after the colon); keep the name already there
+when you edit a procedure. For a new procedure use the name the user gives,
+otherwise the repository's Git author (`git config user.name`); if neither is
+known, ask. `Updated` is the date of the last substantive change,
+`YYYY-MM-DD`, on the line right after `Author`. Extra sections go before the
+`Author` line. Module and class headers keep the `UPDATED` field.
 
 The checker reads `INPUTS` names as the lines at exactly 3 spaces that hold
 one identifier; when another line sits at 3 spaces it does not compare the
@@ -150,15 +170,16 @@ No field is ever omitted; write `None` instead.
 
 **Compact header.** A `Private` procedure whose body has at most 15 code
 lines (comments and blank lines not counted) may use a compact header:
-`PURPOSE` and `UPDATED`, plus any of the other fields that say something
-useful, still in the order above. `M_Greeting_GetPrefix` in
-`references/M_Example.bas` is a compact header: `PURPOSE`, `RETURNS`,
-`UPDATED`.
+`PURPOSE` and the Author and Updated lines, plus any of the other fields that
+say something useful, still in the order above. `M_Greeting_GetPrefix` in
+`references/M_Example.bas` is a compact header: `PURPOSE`, `RETURNS`, Author,
+Updated.
 
 **Reduced header.** A `Public` or `Friend` procedure (a procedure with no
 scope keyword is `Public`) whose body has at most 5 code lines (comments and
 blank lines not counted) may use a reduced header: `PURPOSE`, `INPUTS`,
-`RETURNS`, `ERROR POLICY` and `UPDATED`, the fields callers rely on. The
+`RETURNS`, `ERROR POLICY` and the Author and Updated lines, the fields callers
+rely on. The
 other fields may be added when they say something useful, still in the order
 above. Event procedures (in a class or form, a `Sub` with an underscore in its
 name, such as `Workbook_Open` or `cmd_Save_Click`, since members are
@@ -168,7 +189,8 @@ header.
 
 **Extra sections.** A module, class or procedure header may add its own
 UPPERCASE sections (for example `PUBLIC SURFACE`) after the standard fields
-and before `UPDATED`, which always comes last.
+and before `UPDATED` (module, class) or the Author line (procedure), which
+always come last.
 
 Do not invent facts: if you
 cannot tell from the code why something exists, write what the code shows and
@@ -210,7 +232,10 @@ A file may add its own clearly named sections (for example
 '-------------------------------------------------------------------------------
 '                           CENTERED TITLE
 '-------------------------------------------------------------------------------
-' PURPOSE ... (nine fields, or compact) ... ' UPDATED
+' PURPOSE ... (fields, or compact / reduced) ... ' NOTES
+'                                 <- lone apostrophe
+' Author: <name>
+' Updated: YYYY-MM-DD
 '-------------------------------------------------------------------------------
                                   <- one blank line
 <body sections>
@@ -419,9 +444,10 @@ not a way to silence the checker.
 | `ComponentHeader` | WARN | no ' MODULE: / ' CLASS: component header |
 | `HeaderMissing` | WARN | header fields missing |
 | `HeaderOrder` | WARN | header fields out of order |
-| `HeaderExtra` | WARN | extra header section not before UPDATED |
+| `HeaderExtra` | WARN | extra header section not before UPDATED or the Author line |
 | `FieldIndent` | WARN | header field text not at 3 spaces |
-| `UpdatedDate` | WARN | UPDATED not a real YYYY-MM-DD date |
+| `UpdatedDate` | WARN | UPDATED or Updated line not a real YYYY-MM-DD date |
+| `AuthorUpdated` | WARN | Author / Updated lines malformed, empty, apart, or the old UPDATED label |
 | `ReturnsSub` | WARN | RETURNS of a Sub not Nothing |
 | `InputsComponent` | WARN | component INPUTS not None at module / class level |
 | `InputsSignature` | WARN | procedure INPUTS not matching the signature |

@@ -25,20 +25,27 @@ BANNER = "'" + "-" * 79
 FIELD_TEXT = {f: "None" for f in cvs.FIELDS}
 FIELD_TEXT["UPDATED"] = "2026-01-15"
 FIELD_TEXT["RETURNS"] = "Nothing"
+FIELD_TEXT["AUTHOR"] = "Jane Doe"
 MODULE_TEXT = {"INPUTS": "None at module level"}
 
 
 def header(fields: list[str], title: str | None = None,
            text: dict[str, str] | None = None) -> list[str]:
-    """A header block with the given labels, each followed by its text."""
+    """A header block with the given labels, each followed by its text. In a
+    procedure header (any title but "' MODULE:" / "' CLASS:") UPDATED stands
+    for the two closing lines "' Author: ..." and "' Updated: ..."."""
     values = {**FIELD_TEXT, **(text or {})}
+    component = bool(title) and title.startswith(("' MODULE:", "' CLASS:"))
     out = ["'", BANNER]
     if title:
         out += [title, BANNER]
     for n, field in enumerate(fields):
         if n:
             out.append("'")
-        out += [f"' {field}", f"'   {values.get(field, 'Text')}"]
+        if field == "UPDATED" and not component:
+            out += [f"' Author: {values['AUTHOR']}", f"' Updated: {values['UPDATED']}"]
+        else:
+            out += [f"' {field}", f"'   {values.get(field, 'Text')}"]
     return out + [BANNER]
 
 
@@ -203,13 +210,87 @@ class CheckerTest(unittest.TestCase):
         body = procedure("Public Sub M_Test_Run()", cvs.FIELDS, code_lines=5)
         self.assertEqual(self.run_check(module("M_Test", body)), [])
 
+    # Author and Updated lines (procedure headers).
+    def author_check(self, tail: list[str], suffix: str = ".bas") -> list[str]:
+        """A Public Sub whose header ends with the given lines instead of the
+        Author and Updated lines."""
+        proc = procedure("Public Sub M_Test_Run()", cvs.FIELDS[:-1], code_lines=6)
+        at = max(n for n, line in enumerate(proc) if line == BANNER)  # closing banner
+        return self.run_check(module("M_Test", proc[:at] + ["'"] + tail + proc[at:]))
+
+    def test_author_and_updated_lines_pass_in_every_header(self) -> None:
+        for fields, code, sig in ((cvs.FIELDS, 6, "Public"),
+                                  (["PURPOSE", "UPDATED"], 15, "Private"),
+                                  (["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"],
+                                   5, "Public")):
+            with self.subTest(fields=fields):
+                body = procedure(f"{sig} Sub M_Test_Run()", fields, code_lines=code)
+                self.assertEqual(self.run_check(module("M_Test", body)), [])
+
+    def test_old_updated_label_in_a_procedure_is_reported(self) -> None:
+        findings = self.author_check(["' UPDATED", "'   2026-01-15"])
+        self.assertFinding(findings, "old UPDATED label: end the header with")
+        self.assertNoFinding(findings, "header missing")
+
+    def test_missing_author_line_is_reported(self) -> None:
+        findings = self.author_check(["' Updated: 2026-01-15"])
+        self.assertFinding(findings, "header missing Author line")
+
+    def test_empty_author_is_reported(self) -> None:
+        for line in ("' Author:", "' Author: "):
+            with self.subTest(line=line):
+                findings = self.author_check([line.rstrip(), "' Updated: 2026-01-15"])
+                self.assertFinding(findings, "Author line is empty")
+
+    def test_misspelled_lines_are_reported(self) -> None:
+        cases = ((["'Author: Jane Doe", "' Updated: 2026-01-15"], "write the Author line"),
+                 (["' AUTHOR: Jane Doe", "' Updated: 2026-01-15"], "write the Author line"),
+                 (["' Author: Jane Doe", "' updated:  2026-01-15"], "write the Updated line"))
+        for tail, fragment in cases:
+            with self.subTest(tail=tail):
+                self.assertFinding(self.author_check(tail), fragment)
+
+    def test_author_field_label_is_reported(self) -> None:
+        for tail in (["' AUTHOR", "' Updated: 2026-01-15"],
+                     ["' AUTHOR", "'   Jane Doe", "'", "' Updated: 2026-01-15"]):
+            with self.subTest(tail=tail):
+                findings = self.author_check(tail)
+                self.assertFinding(findings, "AUTHOR label: write the Author line")
+                self.assertNoFinding(findings, "header missing")
+
+    def test_updated_must_follow_author(self) -> None:
+        apart = self.author_check(["' Author: Jane Doe", "'", "' Updated: 2026-01-15"])
+        self.assertFinding(apart, "the Updated line must come right after the Author line")
+        swapped = self.author_check(["' Updated: 2026-01-15", "' Author: Jane Doe"])
+        self.assertFinding(swapped, "the Updated line must come right after the Author line")
+        self.assertFinding(swapped, "header fields out of order")
+
+    def test_bad_updated_date_is_reported(self) -> None:
+        findings = self.author_check(["' Author: Jane Doe", "' Updated: 2026-02-30"])
+        self.assertFinding(findings, "Updated 2026-02-30 is not a YYYY-MM-DD date")
+
+    def test_extra_section_after_author_is_reported(self) -> None:
+        findings = self.author_check(["' Author: Jane Doe", "' Updated: 2026-01-15", "'",
+                                      "' PUBLIC SURFACE", "'   Text"])
+        self.assertFinding(findings, "extra section PUBLIC SURFACE must come before the Author line")
+
+    def test_extra_section_before_author_passes(self) -> None:
+        findings = self.author_check(["' PUBLIC SURFACE", "'   Text", "'",
+                                      "' Author: Jane Doe", "' Updated: 2026-01-15"])
+        self.assertEqual(findings, [])
+
+    def test_component_header_keeps_the_updated_field(self) -> None:
+        comp = header(cvs.FIELDS, "' MODULE: M_Test", MODULE_TEXT)
+        self.assertIn("' UPDATED", comp)
+        self.assertEqual(self.run_check(module("M_Test", [], component=comp)), [])
+
     def test_small_private_may_be_compact(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=15)
         self.assertEqual(self.run_check(module("M_Test", body)), [])
 
     def test_compact_still_needs_purpose_and_updated(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE"])
-        self.assertFinding(self.run_check(module("M_Test", body)), "header missing UPDATED")
+        self.assertFinding(self.run_check(module("M_Test", body)), "header missing Author line, Updated line")
 
     def test_large_private_needs_all_nine(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=16)
@@ -926,7 +1007,7 @@ class CheckerTest(unittest.TestCase):
         proc = procedure("Public Sub M_Test_A()", cvs.FIELDS[:-1])
         findings = self.run_check(module(
             "M_Test", proc[:-2] + [BANNER, "' Do work", BANNER] + proc[-2:]))
-        self.assertFinding(findings, "header missing UPDATED")
+        self.assertFinding(findings, "header missing Author line, Updated line")
         self.assertFinding(findings, 'WARN M_Test_A: section label "Do work" is not UPPERCASE')
 
     def test_header_fields_are_not_read_as_labels_when_updated_is_missing(self) -> None:
@@ -1366,7 +1447,7 @@ class CheckerTest(unittest.TestCase):
         for value in ("2026-02-30", "15/01/2026", "2026-1-5", "Today"):
             with self.subTest(value=value):
                 findings = self.header_check(text={"UPDATED": value})
-                self.assertFinding(findings, f"UPDATED {value} is not a YYYY-MM-DD date")
+                self.assertFinding(findings, f"Updated {value} is not a YYYY-MM-DD date")
 
     def test_real_dates_are_silent(self) -> None:
         for value in ("2024-02-29", "2026-12-31"):

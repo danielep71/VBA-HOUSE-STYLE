@@ -113,8 +113,8 @@ Public Function M_Greeting_Build( _
 '
 '       Debug.Print M_Greeting_Build("Ada", EX_GreetingFormal)
 '
-' UPDATED
-'   2026-01-15
+' Author: Jane Doe
+' Updated: 2026-01-15
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -206,8 +206,8 @@ Public Function M_Greeting_HasPrefix() As Boolean
 ' ERROR POLICY
 '   None
 '
-' UPDATED
-'   2026-12-16
+' Author: Jane Doe
+' Updated: 2026-12-16
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -230,8 +230,8 @@ Private Function M_Greeting_GetPrefix() As String
 ' RETURNS
 '   The configured prefix, or EX_DEFAULT_PREFIX when none is configured
 '
-' UPDATED
-'   2026-01-15
+' Author: Jane Doe
+' Updated: 2026-01-15
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

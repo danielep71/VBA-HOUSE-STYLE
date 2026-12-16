@@ -7,6 +7,36 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ### Changed
 
+- **Breaking:** every procedure header ends with two inline lines instead
+  of the `UPDATED` field (#73): `' Author: <name>`, then
+  `' Updated: YYYY-MM-DD` on the next line, right before the closing
+  banner. This holds for full, compact and reduced headers: a compact header
+  is now `PURPOSE` and these two lines, a reduced one `PURPOSE`, `INPUTS`,
+  `RETURNS`, `ERROR POLICY` and these two lines. The author is free text and
+  must not be empty; extra sections go before the Author line. Module and
+  class headers keep `UPDATED`. New WARN rule `AuthorUpdated`: the old
+  `' UPDATED` label or an `' AUTHOR` label in a procedure header, an empty
+  or misspelled Author line, a misspelled Updated line, and an Updated line that is not right
+  after the Author line; `UpdatedDate` also reads the Updated line.
+  `SKILL.md` tells Claude to keep an existing author and, for a new
+  procedure, to use the name the user gives or `git config user.name`.
+  `M_Example.bas`, `README.md` and the wiki use the new lines.
+
+  To migrate, replace in each procedure header
+
+  ```vb
+  ' UPDATED
+  '   2026-01-15
+  ```
+
+  with
+
+  ```vb
+  ' Author: Jane Doe
+  ' Updated: 2026-01-15
+  ```
+
+  `AuthorUpdated` lists every header still in the old form.
 - **Breaking:** banner lines are 80 characters, an apostrophe and 79 dashes
   (#76); they were 79, an apostrophe and 78 dashes. `BannerWidth` (ERROR)
   now expects 80, and procedure titles are centered in the 79 columns after
