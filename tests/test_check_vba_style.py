@@ -133,8 +133,62 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "component header missing NOTES")
 
     def test_public_needs_all_nine(self) -> None:
-        body = procedure("Public Sub M_Test_Run()", ["PURPOSE", "UPDATED"])
+        body = procedure("Public Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=6)
         self.assertFinding(self.run_check(module("M_Test", body)), "M_Test_Run: header missing")
+
+    def test_small_public_may_use_reduced_header(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        for scope in ("Public ", "Friend "):
+            body = procedure(f"{scope}Sub M_Test_Run()", reduced, code_lines=5)
+            self.assertEqual(self.run_check(module("M_Test", body)), [], scope)
+
+    def test_reduced_header_applies_without_scope_keyword(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Sub M_Test_Run()", reduced, code_lines=5)
+        findings = self.run_check(module("M_Test", body))
+        self.assertNoFinding(findings, "header missing")
+
+    def test_public_event_procedure_needs_all_nine(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub Workbook_Open()", reduced, code_lines=1)
+        findings = self.run_check(module("ThisWorkbook", body), "ThisWorkbook", ".cls")
+        self.assertFinding(findings, "header missing WHY THIS EXISTS")
+
+    def test_event_names_with_underscores_in_the_source_need_all_nine(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        for name, suffix in (("cmd_Save_Click", ".frm"), ("mLabel_Click", ".cls")):
+            body = procedure(f"Public Sub {name}()", reduced, code_lines=1)
+            findings = self.run_check(module("C_Test", body), "C_Test", suffix)
+            self.assertFinding(findings, "header missing WHY THIS EXISTS")
+
+    def test_public_class_method_in_pascal_case_may_be_reduced(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub Run()", reduced, code_lines=1)
+        findings = self.run_check(module("C_Test", body), "C_Test", ".cls")
+        self.assertNoFinding(findings, "header missing")
+
+    def test_reduced_header_may_add_other_fields(self) -> None:
+        fields = ["PURPOSE", "INPUTS", "RETURNS", "BEHAVIOR", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub M_Test_Run()", fields, code_lines=5)
+        self.assertEqual(self.run_check(module("M_Test", body)), [])
+
+    def test_public_over_five_lines_needs_all_nine(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub M_Test_Run()", reduced, code_lines=6)
+        self.assertFinding(self.run_check(module("M_Test", body)),
+                           "header missing WHY THIS EXISTS")
+
+    def test_small_public_needs_contract_fields(self) -> None:
+        for missing in ("INPUTS", "RETURNS", "ERROR POLICY"):
+            fields = [f for f in ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+                      if f != missing]
+            body = procedure("Public Sub M_Test_Run()", fields, code_lines=5)
+            self.assertFinding(self.run_check(module("M_Test", body)),
+                               f"header missing {missing}")
+
+    def test_small_public_with_all_nine_still_passes(self) -> None:
+        body = procedure("Public Sub M_Test_Run()", cvs.FIELDS, code_lines=5)
+        self.assertEqual(self.run_check(module("M_Test", body)), [])
 
     def test_small_private_may_be_compact(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=15)

@@ -6,7 +6,7 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v1.8.1-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v1.9.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -60,7 +60,7 @@ code, and a FAQ.
 | | Rule | In short |
 |---|---|---|
 | 📏 | **Banners** | Every banner is exactly 79 characters: `'` plus 78 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
-| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
+| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header, and a `Public` or `Friend` one of at most 5 code lines a reduced `PURPOSE` · `INPUTS` · `RETURNS` · `ERROR POLICY` · `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
 | 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
 | ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block; continuation lines 4 more than their statement |
@@ -140,7 +140,7 @@ repository, with the checker pinned to a release of this one:
 - uses: actions/checkout@v7
   with:
     repository: danielep71/VBA-HOUSE-STYLE
-    ref: v1.8.1
+    ref: v1.9.0
     path: .vba-house-style
 - uses: actions/setup-python@v7
   with:
