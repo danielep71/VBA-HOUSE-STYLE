@@ -60,11 +60,16 @@ Expected: legacy code has no nine-field headers. Ask Claude to write them
 the code shows and flags what it cannot tell. Until then,
 `--ignore HeaderMissing` ([adopting on legacy code](CI-integration#-adopting-the-style-on-legacy-code)).
 
-### ⚠️ `HeaderMissing` on a small `Private` helper
+### ⚠️ `HeaderMissing` on a small helper
 
 A `Private` procedure of at most 15 code lines may use a compact header:
 `PURPOSE` and `UPDATED`, plus any other field that says something useful, in
-the usual order. `Public`, `Friend` and event procedures always use all nine.
+the usual order.
+
+A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
+header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and `UPDATED`, plus any
+other field that says something useful. Event procedures and longer `Public`
+and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 

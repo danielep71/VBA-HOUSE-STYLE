@@ -60,7 +60,7 @@ code, and a FAQ.
 | | Rule | In short |
 |---|---|---|
 | 📏 | **Banners** | Every banner is exactly 79 characters: `'` plus 78 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
-| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
+| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header, and a `Public` or `Friend` one of at most 5 code lines a reduced `PURPOSE` · `INPUTS` · `RETURNS` · `ERROR POLICY` · `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
 | 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
 | ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block; continuation lines 4 more than their statement |

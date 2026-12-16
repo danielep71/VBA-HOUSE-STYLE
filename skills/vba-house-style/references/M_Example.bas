@@ -32,8 +32,9 @@ Option Explicit
 '
 ' NOTES
 '   Replace EX_ with the project prefix of the target repository
-'   M_Greeting_GetPrefix shows the compact header of a short Private
-'   procedure
+'   M_Greeting_HasPrefix shows the reduced header of a short Public
+'   procedure; M_Greeting_GetPrefix shows the compact header of a short
+'   Private procedure
 '
 ' UPDATED
 '   2026-01-15
@@ -184,6 +185,36 @@ ErrorHandler:
     'Raise a descriptive error
         Err.Raise ErrorNumber, PROC_NAME, "Greeting could not be built: " & _
             ErrorDescription
+
+End Function
+
+Public Function M_Greeting_HasPrefix() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                            CHECK GREETING PREFIX
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether a greeting prefix has been configured
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when a prefix is configured, False when the default applies
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'A prefix is configured when the stored text is not empty
+        M_Greeting_HasPrefix = (LenB(mEX_Prefix) > 0)
 
 End Function
 
