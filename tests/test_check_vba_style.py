@@ -154,9 +154,16 @@ class CheckerTest(unittest.TestCase):
         findings = self.run_check(module("ThisWorkbook", body), "ThisWorkbook", ".cls")
         self.assertFinding(findings, "header missing WHY THIS EXISTS")
 
-    def test_public_class_method_with_two_underscores_may_be_reduced(self) -> None:
+    def test_event_names_with_underscores_in_the_source_need_all_nine(self) -> None:
         reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
-        body = procedure("Public Sub C_Test_Run()", reduced, code_lines=1)
+        for name, suffix in (("cmd_Save_Click", ".frm"), ("mLabel_Click", ".cls")):
+            body = procedure(f"Public Sub {name}()", reduced, code_lines=1)
+            findings = self.run_check(module("C_Test", body), "C_Test", suffix)
+            self.assertFinding(findings, "header missing WHY THIS EXISTS")
+
+    def test_public_class_method_in_pascal_case_may_be_reduced(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub Run()", reduced, code_lines=1)
         findings = self.run_check(module("C_Test", body), "C_Test", ".cls")
         self.assertNoFinding(findings, "header missing")
 

@@ -159,9 +159,10 @@ scope keyword is `Public`) whose body has at most 5 code lines (comments and
 blank lines not counted) may use a reduced header: `PURPOSE`, `INPUTS`,
 `RETURNS`, `ERROR POLICY` and `UPDATED`, the fields callers rely on. The
 other fields may be added when they say something useful, still in the order
-above. Event procedures (a `Sub` named `Object_Event` in a class or form, such
-as `Workbook_Open`) and `Public` or `Friend` procedures of 6 lines or more use
-all nine. `M_Greeting_HasPrefix` in `references/M_Example.bas` is a reduced
+above. Event procedures (in a class or form, a `Sub` with an underscore in its
+name, such as `Workbook_Open` or `cmd_Save_Click`, since members are
+PascalCase) and `Public` or `Friend` procedures of 6 lines or more use all
+nine. `M_Greeting_HasPrefix` in `references/M_Example.bas` is a reduced
 header.
 
 **Extra sections.** A module, class or procedure header may add its own
