@@ -150,10 +150,11 @@ one rule at a time, so that every pull request stays small and reviewable.
 $check = '.vba-house-style\skills\vba-house-style\scripts\check_vba_style.py'
 python $check --fix src\
 git diff --stat
-git commit -am "Normalize VBA whitespace and line endings"
+git commit -am "Normalize VBA whitespace, line endings and banners"
 ```
 
-`--fix` changes no code ([what it touches](Checker#---fix)).
+`--fix` changes no code ([what it touches](Checker#---fix)): whitespace, line
+endings and the width of banner lines.
 
 ### 2️⃣ Clear the ERROR findings
 
@@ -165,7 +166,7 @@ gone. After `--fix`, what is left needs a person:
 | `Tab` | a tab inside a line: replace it with spaces |
 | `VbName` | make `Attribute VB_Name` and the file name agree (rename the file, not the component, unless you mean to) |
 | `OptionExplicit` | add `Option Explicit`, then declare what the compiler finds undeclared |
-| `BannerWidth` | make each banner `'` plus 78 dashes |
+| `BannerWidth` | a banner that `--fix` left alone (mixed `-` and `=`): make it `'` plus 79 dashes |
 
 ### 3️⃣ Take a baseline
 

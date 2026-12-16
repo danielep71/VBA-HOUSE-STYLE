@@ -8,8 +8,10 @@ Usage:
 PATH may be a .bas/.cls/.frm file or a folder (searched recursively).
 
 Report mode lists findings and exits 1 when any ERROR is found.
---fix rewrites only whitespace that cannot change behavior: line endings to
-CRLF, a final CRLF, trailing whitespace, and leading tabs (4 spaces each).
+--fix rewrites only what cannot change behavior: line endings to CRLF, a
+final CRLF, trailing whitespace, leading tabs (4 spaces each), and banner
+lines made of one character (all dashes or all equals signs), which it brings
+to BANNER_WIDTH characters. It does not re-center titles.
 The .frm designer block (VERSION ... up to the first Attribute line) is
 never touched. Bytes are round-tripped as latin-1, so the Windows code page
 of the export is preserved. --format github prints each finding as a GitHub
@@ -36,6 +38,9 @@ PROC_RE = re.compile(
 STATIC_PROC_RE = re.compile(r"^(?:(?:Public|Private|Friend)\s+)?Static\s+", re.I)
 END_RE =re.compile(r"^End\s+(Sub|Function|Property)\b", re.I)
 BANNER_RE = re.compile(r"^'[-=]{5,}\s*$")
+BANNER_WIDTH = 80       # a banner line: the apostrophe and 79 dashes
+TITLE_WIDTH = BANNER_WIDTH - 1  # columns after the apostrophe a title is centered in
+UNIFORM_BANNER_RE = re.compile(r"^'(?:-{5,}|={5,})$")
 LABEL_RE = re.compile(r"' [A-Z][A-Z /]+")
 # Header field text starts three spaces after the apostrophe (SKILL.md
 # section 4); deeper lines continue it.
@@ -143,7 +148,7 @@ RULES: dict[str, tuple[str, str]] = {
     "OptionExplicit": ("ERROR", "missing Option Explicit"),
     "Tab": ("ERROR", "tab character"),
     "TrailingSpace": ("ERROR", "trailing whitespace"),
-    "BannerWidth": ("ERROR", "banner line not 79 characters"),
+    "BannerWidth": ("ERROR", f"banner line not {BANNER_WIDTH} characters"),
     # Headers and titles
     "LineLength": ("WARN", "line longer than --max-line"),
     "ComponentHeader": ("WARN", "no ' MODULE: / ' CLASS: component header"),
@@ -912,7 +917,12 @@ def fix(raw: bytes) -> bytes:
     for i in range(start, len(lines)):
         line = lines[i]
         lead = len(line) - len(line.lstrip(" \t"))
-        lines[i] = (line[:lead].replace("\t", "    ") + line[lead:]).rstrip(" \t")
+        line = (line[:lead].replace("\t", "    ") + line[lead:]).rstrip(" \t")
+        # A banner of one character is a comment: its width cannot change
+        # behavior.
+        if UNIFORM_BANNER_RE.match(line):
+            line = "'" + line[1] * (BANNER_WIDTH - 1)
+        lines[i] = line
     return ("\r\n".join(lines) + "\r\n").encode("latin-1")
 
 
@@ -950,8 +960,9 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
             add("ERROR", n, "Tab", "tab character")
         if line != line.rstrip(" \t"):
             add("ERROR", n, "TrailingSpace", "trailing whitespace")
-        if BANNER_RE.match(line) and len(line.rstrip()) != 79:
-            add("ERROR", n, "BannerWidth", f"banner is {len(line.rstrip())} chars, expected 79")
+        if BANNER_RE.match(line) and len(line.rstrip()) != BANNER_WIDTH:
+            add("ERROR", n, "BannerWidth",
+                f"banner is {len(line.rstrip())} chars, expected {BANNER_WIDTH}")
         if max_line and len(line) > max_line and code_length(line) > max_line:
             add("WARN", n, "LineLength", f"line is {len(line)} chars (> {max_line})")
 
@@ -1333,8 +1344,8 @@ def banner_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
 def title_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
     """The procedure title banner in the header lines[first:last], if any: a
     banner, one title line and a banner. The title must be UPPERCASE and
-    centered in the 78 columns after the apostrophe, with (78 - len(title))
-    // 2 leading spaces (SKILL.md section 2)."""
+    centered in the TITLE_WIDTH columns after the apostrophe, with
+    (TITLE_WIDTH - len(title)) // 2 leading spaces (SKILL.md section 2)."""
     banner = next((n for n in range(first, last) if BANNER_RE.match(lines[n])), None)
     if banner is None or banner + 2 >= last or BANNER_RE.match(lines[banner + 1]) \
             or not BANNER_RE.match(lines[banner + 2]):
@@ -1345,7 +1356,7 @@ def title_problems(lines: list[str], first: int, last: int) -> list[tuple[int, s
         return []
     if title != title.upper() or not re.search("[A-Z]", title):
         return [(banner + 2, "TitleCase", f'procedure title "{title}" is not UPPERCASE')]
-    lead, want = len(text) - len(text.lstrip(" ")), max(0, (78 - len(title)) // 2)
+    lead, want = len(text) - len(text.lstrip(" ")), max(0, (TITLE_WIDTH - len(title)) // 2)
     if lead != want:
         return [(banner + 2, "TitleCenter", f'procedure title "{title}" is not centered '
                                             f"({lead} leading spaces, expected {want})")]
@@ -1472,7 +1483,7 @@ def format_finding(fmt: str, path: Path, level: str, line_no: int, rule: str,
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+")
-    ap.add_argument("--fix", action="store_true", help="normalize whitespace and CRLF in place")
+    ap.add_argument("--fix", action="store_true", help="normalize whitespace, CRLF and banner width in place")
     ap.add_argument("--max-line", type=int, default=120, help="warn above this length (0 = off)")
     ap.add_argument("--format", choices=("text", "github"), default="text",
                     help="output format: plain lines or GitHub Actions annotations")

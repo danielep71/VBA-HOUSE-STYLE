@@ -43,7 +43,7 @@ python $check src\M_Report.bas src\C_Invoice.cls    # single files
 
 | Option | Effect |
 |---|---|
-| `--fix` | rewrites whitespace that cannot change behavior, then reports ([details](#---fix)) |
+| `--fix` | rewrites whitespace and banner widths, which cannot change behavior, then reports ([details](#---fix)) |
 | `--max-line N` | warns on lines longer than `N` (default 120; `0` turns it off) |
 | `--format text` | one plain line per finding (default) |
 | `--format github` | one GitHub Actions annotation per finding ([CI integration](CI-integration)) |
@@ -105,8 +105,9 @@ request it names. The summary line and the exit code do not change.
 | | Fixed | Left alone |
 |---|---|---|
 | ↩️ | line endings to CRLF, plus a final CRLF | the code and the string literals |
-| ␣ | trailing spaces and tabs | blank lines, banners, headers, names |
+| ␣ | trailing spaces and tabs | blank lines, headers, names |
 | ⇥ | **leading** tabs, 4 spaces each | a tab **inside** a line (still an ERROR) |
+| 📏 | a banner line of one character (all `-` or all `=`) brought to 80 characters | a banner that mixes `-` and `=`; the centering of titles (`TitleCenter` reports it) |
 | 🖼️ | | the text of the `.frm` designer block (`VERSION` ... first `Attribute` line); only its line endings become CRLF |
 
 Bytes are read and written as latin-1, so the Windows code page of the

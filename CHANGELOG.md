@@ -5,6 +5,35 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** banner lines are 80 characters, an apostrophe and 79 dashes
+  (#76); they were 79, an apostrophe and 78 dashes. `BannerWidth` (ERROR)
+  now expects 80, and procedure titles are centered in the 79 columns after
+  the apostrophe, `(79 - len(title)) // 2` leading spaces. `--fix` brings a
+  banner line of one character (all `-` or all `=`) to 80 characters at any
+  width; it leaves banners that mix `-` and `=` and does not re-center
+  titles. `M_Example.bas`, `SKILL.md`, `README.md` and the wiki use the new
+  width.
+
+  To migrate, commit first, then:
+
+  ```text
+  python check_vba_style.py --fix src\
+  python check_vba_style.py src\
+  ```
+
+  The first command widens every 79-character banner; the second lists the
+  titles to re-center (`TitleCenter`: a title of odd length moves one space
+  to the right).
+
+  ```vb
+  ' 1.x: 79 characters
+  '------------------------------------------------------------------------------
+  ' 2.0: 80 characters
+  '-------------------------------------------------------------------------------
+  ```
+
 ## [1.9.0] - 2026-12-16
 
 ### Added
