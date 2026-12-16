@@ -1032,8 +1032,12 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         private = lines[i].lstrip().lower().startswith("private ")
         compact = private and body <= COMPACT_MAX
         # A Public or Friend procedure (no scope keyword means Public) keeps
-        # the contract fields when its body is short.
-        reduced = not private and body <= REDUCED_MAX
+        # the contract fields when its body is short. An event procedure (a
+        # Sub named Object_Event in a class or form) keeps all nine.
+        event = (path.suffix.lower() in (".cls", ".frm")
+                 and m.group(1).lower() == "sub" and name.count("_") == 1
+                 and not name.startswith("_") and not name.endswith("_"))
+        reduced = not private and not event and body <= REDUCED_MAX
         required = COMPACT_FIELDS if compact else REDUCED_FIELDS if reduced else FIELDS
         for rule, msg in field_problems(labels, required):
             add("WARN", sig_line, rule, f"{name}: {msg}")

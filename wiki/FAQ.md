@@ -68,8 +68,8 @@ the usual order.
 
 A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
 header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and `UPDATED`, plus any
-other field that says something useful. Longer `Public` and `Friend`
-procedures use all nine.
+other field that says something useful. Event procedures and longer `Public`
+and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 
