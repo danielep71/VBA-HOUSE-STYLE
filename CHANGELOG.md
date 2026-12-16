@@ -5,16 +5,19 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-16
+
 ### Added
 
 - Reduced header for small `Public` and `Friend` procedures (#71): a body of
   at most 5 code lines may carry `PURPOSE`, `INPUTS`, `RETURNS`,
-  `ERROR POLICY` and `UPDATED` instead of all nine fields; other fields may be
-  added. Event procedures keep all nine. A `Private` procedure keeps the compact header (15 lines), and a
-  procedure with no scope keyword counts as `Public`. The checker accepts the
-  reduced header, still reports a short `Public` procedure that lacks one of
-  the five, and still asks for all nine from 6 lines. `M_Example.bas` gains
-  `M_Greeting_HasPrefix`.
+  `ERROR POLICY` and `UPDATED` instead of all nine fields; other fields may
+  be added. A procedure with no scope keyword counts as `Public`. In a class
+  or form, a `Sub` with an underscore in its name is an event handler and
+  keeps all nine fields. A `Private` procedure keeps the compact header
+  (15 lines). The checker accepts the reduced header, still reports a short
+  `Public` procedure that lacks one of the five, and still asks for all nine
+  from 6 lines. `M_Example.bas` gains `M_Greeting_HasPrefix`.
 
 ## [1.8.1] - 2026-12-12
 
