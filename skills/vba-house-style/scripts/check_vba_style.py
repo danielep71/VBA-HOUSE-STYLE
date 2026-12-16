@@ -62,6 +62,8 @@ PARAM_RE = re.compile(
     r"^(?:Optional\s+)?(?:ByVal|ByRef)\s+\w+(?:\(\s*\))?\s+As\s+\S", re.I)
 COMPACT_MAX = 15        # body lines up to which a Private procedure may be compact
 COMPACT_FIELDS = ["PURPOSE", "UPDATED"]
+REDUCED_MAX = 5         # body lines up to which a Public or Friend procedure may use the reduced header
+REDUCED_FIELDS = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
 TRIVIAL_MAX = 1         # body lines up to which a procedure is trivial (one-line getter)
 # Body sections (SKILL.md section 6): standard ones have a fixed rank, task
 # sections sit between INITIALIZE and EXIT PROCEDURE.
@@ -1027,8 +1029,13 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
             add("WARN", line_no, rule, f"{name}: {msg}")
         labels = [ln[2:].strip() for ln in header if LABEL_RE.fullmatch(ln)]
         body = sum(1 for ln in lines[h:end] if ln.strip() and not ln.lstrip().startswith("'"))
-        compact = lines[i].lstrip().lower().startswith("private ") and body <= COMPACT_MAX
-        for rule, msg in field_problems(labels, COMPACT_FIELDS if compact else FIELDS):
+        private = lines[i].lstrip().lower().startswith("private ")
+        compact = private and body <= COMPACT_MAX
+        # A Public or Friend procedure (no scope keyword means Public) keeps
+        # the contract fields when its body is short.
+        reduced = not private and body <= REDUCED_MAX
+        required = COMPACT_FIELDS if compact else REDUCED_FIELDS if reduced else FIELDS
+        for rule, msg in field_problems(labels, required):
             add("WARN", sig_line, rule, f"{name}: {msg}")
         sig_code = statements.get(i, "")
         sig_m = PROC_RE.match(sig_code)

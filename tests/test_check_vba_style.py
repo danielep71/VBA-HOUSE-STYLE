@@ -133,8 +133,43 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "component header missing NOTES")
 
     def test_public_needs_all_nine(self) -> None:
-        body = procedure("Public Sub M_Test_Run()", ["PURPOSE", "UPDATED"])
+        body = procedure("Public Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=6)
         self.assertFinding(self.run_check(module("M_Test", body)), "M_Test_Run: header missing")
+
+    def test_small_public_may_use_reduced_header(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        for scope in ("Public ", "Friend "):
+            body = procedure(f"{scope}Sub M_Test_Run()", reduced, code_lines=5)
+            self.assertEqual(self.run_check(module("M_Test", body)), [], scope)
+
+    def test_reduced_header_applies_without_scope_keyword(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Sub M_Test_Run()", reduced, code_lines=5)
+        findings = self.run_check(module("M_Test", body))
+        self.assertNoFinding(findings, "header missing")
+
+    def test_reduced_header_may_add_other_fields(self) -> None:
+        fields = ["PURPOSE", "INPUTS", "RETURNS", "BEHAVIOR", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub M_Test_Run()", fields, code_lines=5)
+        self.assertEqual(self.run_check(module("M_Test", body)), [])
+
+    def test_public_over_five_lines_needs_all_nine(self) -> None:
+        reduced = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+        body = procedure("Public Sub M_Test_Run()", reduced, code_lines=6)
+        self.assertFinding(self.run_check(module("M_Test", body)),
+                           "header missing WHY THIS EXISTS")
+
+    def test_small_public_needs_contract_fields(self) -> None:
+        for missing in ("INPUTS", "RETURNS", "ERROR POLICY"):
+            fields = [f for f in ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+                      if f != missing]
+            body = procedure("Public Sub M_Test_Run()", fields, code_lines=5)
+            self.assertFinding(self.run_check(module("M_Test", body)),
+                               f"header missing {missing}")
+
+    def test_small_public_with_all_nine_still_passes(self) -> None:
+        body = procedure("Public Sub M_Test_Run()", cvs.FIELDS, code_lines=5)
+        self.assertEqual(self.run_check(module("M_Test", body)), [])
 
     def test_small_private_may_be_compact(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=15)

@@ -150,9 +150,18 @@ No field is ever omitted; write `None` instead.
 **Compact header.** A `Private` procedure whose body has at most 15 code
 lines (comments and blank lines not counted) may use a compact header:
 `PURPOSE` and `UPDATED`, plus any of the other fields that say something
-useful, still in the order above. `Public`, `Friend` and event procedures
-always use all nine. `M_Greeting_GetPrefix` in `references/M_Example.bas` is a
-compact header: `PURPOSE`, `RETURNS`, `UPDATED`.
+useful, still in the order above. `M_Greeting_GetPrefix` in
+`references/M_Example.bas` is a compact header: `PURPOSE`, `RETURNS`,
+`UPDATED`.
+
+**Reduced header.** A `Public` or `Friend` procedure (a procedure with no
+scope keyword is `Public`) whose body has at most 5 code lines (comments and
+blank lines not counted) may use a reduced header: `PURPOSE`, `INPUTS`,
+`RETURNS`, `ERROR POLICY` and `UPDATED`, the fields callers rely on. The
+other fields may be added when they say something useful, still in the order
+above. Event procedures and `Public` or `Friend` procedures of 6 lines or more
+use all nine. `M_Greeting_HasPrefix` in `references/M_Example.bas` is a reduced
+header.
 
 **Extra sections.** A module, class or procedure header may add its own
 UPPERCASE sections (for example `PUBLIC SURFACE`) after the standard fields
