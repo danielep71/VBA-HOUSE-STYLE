@@ -5,6 +5,67 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-16
+
+### Changed
+
+- **Breaking:** every procedure header ends with two inline lines instead
+  of the `UPDATED` field (#73): `' Author: <name>`, then
+  `' Updated: YYYY-MM-DD` on the next line, right before the closing
+  banner. This holds for full, compact and reduced headers: a compact header
+  is now `PURPOSE` and these two lines, a reduced one `PURPOSE`, `INPUTS`,
+  `RETURNS`, `ERROR POLICY` and these two lines. The author is free text and
+  must not be empty; extra sections go before the Author line. Module and
+  class headers keep `UPDATED`. New WARN rule `AuthorUpdated`: the old
+  `' UPDATED` label or an `' AUTHOR` label in a procedure header, an empty
+  or misspelled Author line, a misspelled Updated line, and an Updated line that is not right
+  after the Author line; `UpdatedDate` also reads the Updated line.
+  `SKILL.md` tells Claude to keep an existing author and, for a new
+  procedure, to use the name the user gives or `git config user.name`.
+  `M_Example.bas`, `README.md` and the wiki use the new lines.
+
+  To migrate, replace in each procedure header
+
+  ```vb
+  ' UPDATED
+  '   2026-01-15
+  ```
+
+  with
+
+  ```vb
+  ' Author: Jane Doe
+  ' Updated: 2026-01-15
+  ```
+
+  `AuthorUpdated` lists every header still in the old form.
+- **Breaking:** banner lines are 80 characters, an apostrophe and 79 dashes
+  (#76); they were 79, an apostrophe and 78 dashes. `BannerWidth` (ERROR)
+  now expects 80, and procedure titles are centered in the 79 columns after
+  the apostrophe, `(79 - len(title)) // 2` leading spaces. `--fix` brings a
+  banner line of one character (all `-` or all `=`) to 80 characters at any
+  width; it leaves banners that mix `-` and `=` and does not re-center
+  titles. `M_Example.bas`, `SKILL.md`, `README.md` and the wiki use the new
+  width.
+
+  To migrate, commit first, then:
+
+  ```text
+  python check_vba_style.py --fix src\
+  python check_vba_style.py src\
+  ```
+
+  The first command widens every 79-character banner; the second lists the
+  titles to re-center (`TitleCenter`: a title of odd length moves one space
+  to the right).
+
+  ```vb
+  ' 1.x: 79 characters
+  '------------------------------------------------------------------------------
+  ' 2.0: 80 characters
+  '-------------------------------------------------------------------------------
+  ```
+
 ## [1.9.0] - 2026-12-16
 
 ### Added

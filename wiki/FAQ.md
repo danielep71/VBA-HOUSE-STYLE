@@ -50,8 +50,10 @@ before, and needs a `Dim`.
 
 ### ❌ `BannerWidth`
 
-A banner line is `'` followed by exactly 78 dashes: 79 characters in all. A
+A banner line is `'` followed by exactly 79 dashes: 80 characters in all. A
 banner that a font or an editor made "look right" is often one dash short.
+`--fix` brings every banner made of one character (all dashes, or all `=`)
+to 80 characters; banners of 1.x, with 78 dashes, need only that.
 
 ### ⚠️ `HeaderMissing` on every procedure of a legacy module
 
@@ -63,18 +65,43 @@ the code shows and flags what it cannot tell. Until then,
 ### ⚠️ `HeaderMissing` on a small helper
 
 A `Private` procedure of at most 15 code lines may use a compact header:
-`PURPOSE` and `UPDATED`, plus any other field that says something useful, in
-the usual order.
+`PURPOSE` and the Author and Updated lines, plus any other field that says
+something useful, in the usual order.
 
 A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
-header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and `UPDATED`, plus any
-other field that says something useful. Event procedures and longer `Public`
+header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and the Author and
+Updated lines, plus any other field that says something useful. Event procedures and longer `Public`
 and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 
-`UPDATED` must be a real `YYYY-MM-DD` date: `2026-02-30` is reported, and so
-is `15/01/2026`.
+`UPDATED` (module, class) and the Updated line (procedure) must be a real
+`YYYY-MM-DD` date: `2026-02-30` is reported, and so is `15/01/2026`.
+
+### ⚠️ `AuthorUpdated`
+
+Since 2.0.0 a procedure header ends with two lines, right before its closing
+banner:
+
+```vb
+' Author: Jane Doe
+' Updated: 2026-12-16
+```
+
+The rule reports the old `' UPDATED` label or an `' AUTHOR` label in a
+procedure header, an empty
+`Author`, a line not written exactly as `' Author: <name>` or
+`' Updated: YYYY-MM-DD`, and an Updated line that is not right after the
+Author line. To migrate, replace the two lines
+
+```vb
+' UPDATED
+'   2026-01-15
+```
+
+with the two lines above, keeping the date. The name is yours to choose: the
+checker only asks that it is not empty. Module and class headers keep
+`UPDATED`.
 
 ### ⚠️ `InputsSignature`
 
@@ -84,11 +111,11 @@ parameters says `None`.
 
 ### ⚠️ `TitleCenter`
 
-The procedure title sits centered in the 78 columns after the apostrophe.
+The procedure title sits centered in the 79 columns after the apostrophe.
 Easiest fix: copy a title line from
 [`M_Example.bas`](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/references/M_Example.bas)
 and let Claude re-center it, or count: left padding is
-`(78 - length) / 2`, rounded down.
+`(79 - length) / 2`, rounded down.
 
 ## 🧱 Procedure body
 

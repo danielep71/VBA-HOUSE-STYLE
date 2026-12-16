@@ -21,24 +21,31 @@ spec = importlib.util.spec_from_file_location(
 cvs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cvs)
 
-BANNER = "'" + "-" * 78
+BANNER = "'" + "-" * 79
 FIELD_TEXT = {f: "None" for f in cvs.FIELDS}
 FIELD_TEXT["UPDATED"] = "2026-01-15"
 FIELD_TEXT["RETURNS"] = "Nothing"
+FIELD_TEXT["AUTHOR"] = "Jane Doe"
 MODULE_TEXT = {"INPUTS": "None at module level"}
 
 
 def header(fields: list[str], title: str | None = None,
            text: dict[str, str] | None = None) -> list[str]:
-    """A header block with the given labels, each followed by its text."""
+    """A header block with the given labels, each followed by its text. In a
+    procedure header (any title but "' MODULE:" / "' CLASS:") UPDATED stands
+    for the two closing lines "' Author: ..." and "' Updated: ..."."""
     values = {**FIELD_TEXT, **(text or {})}
+    component = bool(title) and title.startswith(("' MODULE:", "' CLASS:"))
     out = ["'", BANNER]
     if title:
         out += [title, BANNER]
     for n, field in enumerate(fields):
         if n:
             out.append("'")
-        out += [f"' {field}", f"'   {values.get(field, 'Text')}"]
+        if field == "UPDATED" and not component:
+            out += [f"' Author: {values['AUTHOR']}", f"' Updated: {values['UPDATED']}"]
+        else:
+            out += [f"' {field}", f"'   {values.get(field, 'Text')}"]
     return out + [BANNER]
 
 
@@ -61,7 +68,7 @@ HANDLER = ("ERROR HANDLER", ["ErrorHandler:", "    'Raise a descriptive error",
 
 
 def procedure(signature: str, fields: list[str], code_lines: int = 1) -> list[str]:
-    title = "'" + " " * 35 + "DO WORK"
+    title = "'" + " " * 36 + "DO WORK"
     code = ["        Debug.Print 1"] * code_lines
     return [signature, ""] + header(fields, title) + [""] + code + ["", "End Sub"]
 
@@ -118,9 +125,22 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "ERROR tab character")
         self.assertFinding(findings, "ERROR trailing whitespace")
 
+    def test_banner_of_80_characters_passes(self) -> None:
+        self.assertEqual(len(BANNER), 80)
+        findings = self.run_check(module("M_Test", [BANNER, "' PRIVATE STATE", BANNER]))
+        self.assertNoFinding(findings, "BannerWidth")
+        self.assertNoFinding(findings, "banner is")
+
+    def test_banners_of_79_and_81_characters_are_reported(self) -> None:
+        for width in (79, 81):
+            for char in "-=":
+                with self.subTest(width=width, char=char):
+                    findings = self.run_check(module("M_Test", ["'" + char * (width - 1)]))
+                    self.assertFinding(findings, f"ERROR banner is {width} chars, expected 80")
+
     def test_short_banner(self) -> None:
         findings = self.run_check(module("M_Test", ["'" + "-" * 70]))
-        self.assertFinding(findings, "ERROR banner is 71 chars, expected 79")
+        self.assertFinding(findings, "ERROR banner is 71 chars, expected 80")
 
     # Headers.
     def test_missing_component_header(self) -> None:
@@ -190,13 +210,87 @@ class CheckerTest(unittest.TestCase):
         body = procedure("Public Sub M_Test_Run()", cvs.FIELDS, code_lines=5)
         self.assertEqual(self.run_check(module("M_Test", body)), [])
 
+    # Author and Updated lines (procedure headers).
+    def author_check(self, tail: list[str], suffix: str = ".bas") -> list[str]:
+        """A Public Sub whose header ends with the given lines instead of the
+        Author and Updated lines."""
+        proc = procedure("Public Sub M_Test_Run()", cvs.FIELDS[:-1], code_lines=6)
+        at = max(n for n, line in enumerate(proc) if line == BANNER)  # closing banner
+        return self.run_check(module("M_Test", proc[:at] + ["'"] + tail + proc[at:]))
+
+    def test_author_and_updated_lines_pass_in_every_header(self) -> None:
+        for fields, code, sig in ((cvs.FIELDS, 6, "Public"),
+                                  (["PURPOSE", "UPDATED"], 15, "Private"),
+                                  (["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"],
+                                   5, "Public")):
+            with self.subTest(fields=fields):
+                body = procedure(f"{sig} Sub M_Test_Run()", fields, code_lines=code)
+                self.assertEqual(self.run_check(module("M_Test", body)), [])
+
+    def test_old_updated_label_in_a_procedure_is_reported(self) -> None:
+        findings = self.author_check(["' UPDATED", "'   2026-01-15"])
+        self.assertFinding(findings, "old UPDATED label: end the header with")
+        self.assertNoFinding(findings, "header missing")
+
+    def test_missing_author_line_is_reported(self) -> None:
+        findings = self.author_check(["' Updated: 2026-01-15"])
+        self.assertFinding(findings, "header missing Author line")
+
+    def test_empty_author_is_reported(self) -> None:
+        for line in ("' Author:", "' Author: "):
+            with self.subTest(line=line):
+                findings = self.author_check([line.rstrip(), "' Updated: 2026-01-15"])
+                self.assertFinding(findings, "Author line is empty")
+
+    def test_misspelled_lines_are_reported(self) -> None:
+        cases = ((["'Author: Jane Doe", "' Updated: 2026-01-15"], "write the Author line"),
+                 (["' AUTHOR: Jane Doe", "' Updated: 2026-01-15"], "write the Author line"),
+                 (["' Author: Jane Doe", "' updated:  2026-01-15"], "write the Updated line"))
+        for tail, fragment in cases:
+            with self.subTest(tail=tail):
+                self.assertFinding(self.author_check(tail), fragment)
+
+    def test_author_field_label_is_reported(self) -> None:
+        for tail in (["' AUTHOR", "' Updated: 2026-01-15"],
+                     ["' AUTHOR", "'   Jane Doe", "'", "' Updated: 2026-01-15"]):
+            with self.subTest(tail=tail):
+                findings = self.author_check(tail)
+                self.assertFinding(findings, "AUTHOR label: write the Author line")
+                self.assertNoFinding(findings, "header missing")
+
+    def test_updated_must_follow_author(self) -> None:
+        apart = self.author_check(["' Author: Jane Doe", "'", "' Updated: 2026-01-15"])
+        self.assertFinding(apart, "the Updated line must come right after the Author line")
+        swapped = self.author_check(["' Updated: 2026-01-15", "' Author: Jane Doe"])
+        self.assertFinding(swapped, "the Updated line must come right after the Author line")
+        self.assertFinding(swapped, "header fields out of order")
+
+    def test_bad_updated_date_is_reported(self) -> None:
+        findings = self.author_check(["' Author: Jane Doe", "' Updated: 2026-02-30"])
+        self.assertFinding(findings, "Updated 2026-02-30 is not a YYYY-MM-DD date")
+
+    def test_extra_section_after_author_is_reported(self) -> None:
+        findings = self.author_check(["' Author: Jane Doe", "' Updated: 2026-01-15", "'",
+                                      "' PUBLIC SURFACE", "'   Text"])
+        self.assertFinding(findings, "extra section PUBLIC SURFACE must come before the Author line")
+
+    def test_extra_section_before_author_passes(self) -> None:
+        findings = self.author_check(["' PUBLIC SURFACE", "'   Text", "'",
+                                      "' Author: Jane Doe", "' Updated: 2026-01-15"])
+        self.assertEqual(findings, [])
+
+    def test_component_header_keeps_the_updated_field(self) -> None:
+        comp = header(cvs.FIELDS, "' MODULE: M_Test", MODULE_TEXT)
+        self.assertIn("' UPDATED", comp)
+        self.assertEqual(self.run_check(module("M_Test", [], component=comp)), [])
+
     def test_small_private_may_be_compact(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=15)
         self.assertEqual(self.run_check(module("M_Test", body)), [])
 
     def test_compact_still_needs_purpose_and_updated(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE"])
-        self.assertFinding(self.run_check(module("M_Test", body)), "header missing UPDATED")
+        self.assertFinding(self.run_check(module("M_Test", body)), "header missing Author line, Updated line")
 
     def test_large_private_needs_all_nine(self) -> None:
         body = procedure("Private Sub M_Test_Run()", ["PURPOSE", "UPDATED"], code_lines=16)
@@ -366,7 +460,7 @@ class CheckerTest(unittest.TestCase):
     # Body sections.
     def sections(self, *parts: tuple[str, list[str]],
                  signature: str = "Public Sub M_Test_Run()",
-                 title: str = "'" + " " * 35 + "DO WORK", blank: bool = True) -> list[str]:
+                 title: str = "'" + " " * 36 + "DO WORK", blank: bool = True) -> list[str]:
         proc = [signature, ""] + header(cvs.FIELDS, title) + ([""] if blank else [])
         for name, code in parts:
             proc += [BANNER, f"' {name}", BANNER] + code + [""]
@@ -644,7 +738,7 @@ class CheckerTest(unittest.TestCase):
                 "    'Raise a descriptive error",
                 '        Err.Raise Err.Number, "M_Test.Run", "Run failed"']
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         for name, lines in (DECLARE, INIT, TASK, EXIT,
                             ("ERROR HANDLER", ["ErrorHandler:"] + code)):
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
@@ -882,16 +976,16 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, 'WARN M_Test_A: procedure title "Do Work" is not UPPERCASE')
 
     def test_title_not_centered_warns(self) -> None:
-        for lead in (0, 1, 34, 36):
+        for lead in (0, 1, 35, 37):
             with self.subTest(lead=lead):
                 findings = self.body_with(title="'" + " " * lead + "DO WORK")
                 self.assertFinding(findings, f'procedure title "DO WORK" is not centered '
-                                             f"({lead} leading spaces, expected 35)")
+                                             f"({lead} leading spaces, expected 36)")
 
     def test_centered_titles_of_odd_and_even_length_are_silent(self) -> None:
-        for title in ("DO WORK", "DO WORKS", "A", "X" * 78):
+        for title in ("DO WORK", "DO WORKS", "A", "X" * 79):
             with self.subTest(title=title):
-                lead = (78 - len(title)) // 2
+                lead = (79 - len(title)) // 2
                 findings = self.body_with(title="'" + " " * lead + title)
                 self.assertNoFinding(findings, "procedure title")
 
@@ -913,7 +1007,7 @@ class CheckerTest(unittest.TestCase):
         proc = procedure("Public Sub M_Test_A()", cvs.FIELDS[:-1])
         findings = self.run_check(module(
             "M_Test", proc[:-2] + [BANNER, "' Do work", BANNER] + proc[-2:]))
-        self.assertFinding(findings, "header missing UPDATED")
+        self.assertFinding(findings, "header missing Author line, Updated line")
         self.assertFinding(findings, 'WARN M_Test_A: section label "Do work" is not UPPERCASE')
 
     def test_header_fields_are_not_read_as_labels_when_updated_is_missing(self) -> None:
@@ -1082,7 +1176,7 @@ class CheckerTest(unittest.TestCase):
         WORK section holding code, and the line number of its first line."""
         path = self.dir / "M_Test.bas"
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         for name, lines in (declare, ("DO WORK", list(code))):
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
         text = module("M_Test", proc + ["End Sub"])
@@ -1160,7 +1254,7 @@ class CheckerTest(unittest.TestCase):
     def test_procedure_wrapped_in_conditional_compilation_is_silent(self) -> None:
         path = self.dir / "M_Test.bas"
         proc = ["Public Sub M_Test_Run()", ""] \
-            + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""] \
+            + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""] \
             + [BANNER, "' DO WORK", BANNER, "    'Report the totals",
                "        Debug.Print 1, _", "                2", "", "End Sub"]
         for body, reported in ((proc, True), (["#If VBA7 Then"] + proc + ["#End If"], False),
@@ -1186,7 +1280,7 @@ class CheckerTest(unittest.TestCase):
         whose DECLARE holds dims, and the line number of each dim in
         self.dim_at."""
         path = self.dir / "M_Test.bas"
-        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK") + [""]
+        proc = [signature, ""] + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK") + [""]
         declare = ("DECLARE", [DECLARE[1][0], ""] + dims)
         for name, lines in (declare,) + parts:
             proc += [BANNER, f"' {name}", BANNER] + lines + [""]
@@ -1331,7 +1425,7 @@ class CheckerTest(unittest.TestCase):
                      fields: list[str] | None = None, end: str = "End Sub",
                      component: list[str] | None = None, name: str = "M_Test",
                      suffix: str = ".bas") -> list[str]:
-        title = "'" + " " * 35 + "DO WORK"
+        title = "'" + " " * 36 + "DO WORK"
         gap = [] if " _\r\n" in signature else [""]
         proc = [signature] + gap + header(fields or cvs.FIELDS, title, text) + [
             "", "        Debug.Print 1", "", end]
@@ -1353,7 +1447,7 @@ class CheckerTest(unittest.TestCase):
         for value in ("2026-02-30", "15/01/2026", "2026-1-5", "Today"):
             with self.subTest(value=value):
                 findings = self.header_check(text={"UPDATED": value})
-                self.assertFinding(findings, f"UPDATED {value} is not a YYYY-MM-DD date")
+                self.assertFinding(findings, f"Updated {value} is not a YYYY-MM-DD date")
 
     def test_real_dates_are_silent(self) -> None:
         for value in ("2024-02-29", "2026-12-31"):
@@ -1545,7 +1639,7 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(findings, "M_Test_A: 0 blank lines before End Sub, expected 1")
 
     def test_section_banner_spacing_warns_once_per_kind(self) -> None:
-        proc = ["Public Sub M_Test_Run()", ""] + header(cvs.FIELDS, "'" + " " * 35 + "DO WORK")
+        proc = ["Public Sub M_Test_Run()", ""] + header(cvs.FIELDS, "'" + " " * 36 + "DO WORK")
         proc += [""]
         for name, code in (DECLARE, INIT, TASK):
             proc += [BANNER, f"' {name}", BANNER, ""] + code
@@ -1604,6 +1698,19 @@ class CheckerTest(unittest.TestCase):
         fixed = cvs.fix(raw)
         self.assertEqual(fixed, b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n'
                                 b'    Dim A As Long\r\n')
+
+    def test_fix_brings_uniform_banners_to_80_characters(self) -> None:
+        old = [b"'" + b"-" * 78, b"'" + b"=" * 78, b"'" + b"-" * 85, b"'-----  "]
+        raw = b'Attribute VB_Name = "M_Test"\r\n' + b"\r\n".join(old) + b"\r\n"
+        lines = cvs.fix(raw).split(b"\r\n")[1:-1]
+        self.assertEqual(lines, [b"'" + b"-" * 79, b"'" + b"=" * 79,
+                                 b"'" + b"-" * 79, b"'" + b"-" * 79])
+
+    def test_fix_leaves_other_lines_alone(self) -> None:
+        keep = [b"'-=-=-=-=-=-=-", b"' ---- notes", b"'----", b"    '" + b"-" * 78,
+                b'    Debug.Print "' + b"-" * 30 + b'"', b"'" + b"-" * 79]
+        raw = b'Attribute VB_Name = "M_Test"\r\n' + b"\r\n".join(keep) + b"\r\n"
+        self.assertEqual(cvs.fix(raw), raw)
 
     def test_fix_keeps_frm_designer_block(self) -> None:
         designer = b"VERSION 5.00\r\nBegin {C62A69F0} UF_Test \r\n\tCaption = 1   \r\nEnd\r\n"
