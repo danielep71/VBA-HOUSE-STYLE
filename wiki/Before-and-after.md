@@ -41,7 +41,7 @@ matching `VB_Name`), but 20 warnings:
 
 ```text
 WARN  M_Sales.bas: [ComponentHeader] no ' MODULE: / ' CLASS: component header
-WARN  M_Sales.bas:4: [HeaderMissing] CountMatches: header missing PURPOSE, WHY THIS EXISTS, INPUTS, RETURNS, BEHAVIOR, ERROR POLICY, DEPENDENCIES, NOTES, UPDATED
+WARN  M_Sales.bas:4: [HeaderMissing] CountMatches: header missing PURPOSE, WHY THIS EXISTS, INPUTS, RETURNS, BEHAVIOR, ERROR POLICY, DEPENDENCIES, NOTES, Author line, Updated line
 WARN  M_Sales.bas:14: [ContinuationIndent] CountMatches: continuation line indented 0 spaces, expected 4
 WARN  M_Sales.bas:7: [SetNothing] CountMatches: local object rng is not set to Nothing after its last Set (line 10)
 WARN  M_Sales.bas:5: [DeclareMissing] CountMatches: no DECLARE section for local variables or error handler
@@ -165,8 +165,8 @@ Public Function CountMatches( _
 '
 '       Debug.Print CountMatches(Sheet1, 2, "Widget")
 '
-' UPDATED
-'   2026-12-10
+' Author: Jane Doe
+' Updated: 2026-12-10
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -254,7 +254,7 @@ No WARN line either: the formatted module is clean.
 
 | | Before | After | Rule | Why behavior is kept |
 |---|---|---|---|---|
-| 🧾 | no comments | component header + nine-field procedure header | `ComponentHeader`, `HeaderMissing` | comments only |
+| 🧾 | no comments | component header + procedure header ending with the Author and Updated lines | `ComponentHeader`, `HeaderMissing` | comments only |
 | 📏 | no banners | 80-character banners, centered title, UPPERCASE sections | `BannerWidth`, `TitleCenter`, `LabelCase` | comments only |
 | 🔓 | `function CountMatches(...)` | `Public Function CountMatches( _` | `Scope` | a procedure without a scope is already `Public` |
 | 🔒 | `Sheet As Worksheet` | `ByVal Sheet As Worksheet` | `ParamByVal` | the routine never assigns its parameters, so `ByRef` and `ByVal` act the same |

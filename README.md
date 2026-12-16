@@ -60,7 +60,7 @@ code, and a FAQ.
 | | Rule | In short |
 |---|---|---|
 | 📏 | **Banners** | Every banner is exactly 80 characters: `'` plus 79 dashes; procedure titles UPPERCASE and centered, section labels UPPERCASE |
-| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + `UPDATED` header, and a `Public` or `Friend` one of at most 5 code lines a reduced `PURPOSE` · `INPUTS` · `RETURNS` · `ERROR POLICY` · `UPDATED` header; `UPDATED` must be a real date and `INPUTS` must match the signature |
+| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; a procedure header ends with `' Author: <name>` and `' Updated: YYYY-MM-DD` instead of `UPDATED`; a `Private` procedure of at most 15 code lines may use a compact `PURPOSE` + Author + Updated header, and a `Public` or `Friend` one of at most 5 code lines a reduced `PURPOSE` · `INPUTS` · `RETURNS` · `ERROR POLICY` · Author · Updated header; the date must be real and `INPUTS` must match the signature |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
 | 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
 | ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block; continuation lines 4 more than their statement |
@@ -117,7 +117,7 @@ are 50 rules: 7 ERROR, 43 WARN. In short:
 | Level | Covers |
 |---|---|
 | ❌ **ERROR** | CRLF line endings and a final CRLF · `VB_Name` = file name · `Option Explicit` · no tabs · no trailing whitespace · banners of 80 characters |
-| ⚠️ **WARN** | line length (`--max-line`, default 120; string contents and declaration comments not counted) · component and procedure headers (fields, order, indent, `UPDATED`, `RETURNS`, `INPUTS`) · titles and section labels · blank lines between procedures and around banners, header and `End` · body sections (`PROC_NAME`, `On Error GoTo` in `INITIALIZE`, error label, order, clean exit) · error handler (`Err` captured first, `Err.Raise` source, objects set to `Nothing`) · indentation and continuation lines · declarations (alignment, constant and local names) · statements (`Next` counter, `:`, compare mode, `ByVal`/`ByRef` and `As`, `vbNullString`, `Case Else`, explicit scope) |
+| ⚠️ **WARN** | line length (`--max-line`, default 120; string contents and declaration comments not counted) · component and procedure headers (fields, order, indent, `UPDATED`, Author and Updated lines, `RETURNS`, `INPUTS`) · titles and section labels · blank lines between procedures and around banners, header and `End` · body sections (`PROC_NAME`, `On Error GoTo` in `INITIALIZE`, error label, order, clean exit) · error handler (`Err` captured first, `Err.Raise` source, objects set to `Nothing`) · indentation and continuation lines · declarations (alignment, constant and local names) · statements (`Next` counter, `:`, compare mode, `ByVal`/`ByRef` and `As`, `vbNullString`, `Case Else`, explicit scope) |
 
 The full list, with what each rule reports, is in
 [`SKILL.md`](skills/vba-house-style/SKILL.md#rule-ids-and-suppression).

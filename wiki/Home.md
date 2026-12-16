@@ -54,7 +54,7 @@ This wiki holds the longer guides that do not fit in the
 | | Rule | In short |
 |---|---|---|
 | 📏 | **Banners** | `'` plus 79 dashes, exactly 80 characters |
-| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED` |
+| 🧾 | **Nine-field header** | `PURPOSE` · `WHY THIS EXISTS` · `INPUTS` · `RETURNS` · `BEHAVIOR` · `ERROR POLICY` · `DEPENDENCIES` · `NOTES` · `UPDATED`; procedures end with `' Author: <name>` and `' Updated: YYYY-MM-DD` instead of `UPDATED` |
 | 🧱 | **Body sections** | `DECLARE` → `INITIALIZE` → task sections → `EXIT PROCEDURE` → `ERROR HANDLER` |
 | 🧯 | **Error handling** | capture `Err` first, raise with `PROC_NAME` as the source, set local objects to `Nothing` |
 | ↘️ | **Two-level indent** | intent comment at 4 spaces, code at 8, 4 more per block |

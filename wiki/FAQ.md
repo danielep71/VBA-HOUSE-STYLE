@@ -65,18 +65,42 @@ the code shows and flags what it cannot tell. Until then,
 ### ⚠️ `HeaderMissing` on a small helper
 
 A `Private` procedure of at most 15 code lines may use a compact header:
-`PURPOSE` and `UPDATED`, plus any other field that says something useful, in
-the usual order.
+`PURPOSE` and the Author and Updated lines, plus any other field that says
+something useful, in the usual order.
 
 A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
-header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and `UPDATED`, plus any
-other field that says something useful. Event procedures and longer `Public`
+header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and the Author and
+Updated lines, plus any other field that says something useful. Event procedures and longer `Public`
 and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 
-`UPDATED` must be a real `YYYY-MM-DD` date: `2026-02-30` is reported, and so
-is `15/01/2026`.
+`UPDATED` (module, class) and the Updated line (procedure) must be a real
+`YYYY-MM-DD` date: `2026-02-30` is reported, and so is `15/01/2026`.
+
+### ⚠️ `AuthorUpdated`
+
+Since 2.0.0 a procedure header ends with two lines, right before its closing
+banner:
+
+```vb
+' Author: Jane Doe
+' Updated: 2026-12-16
+```
+
+The rule reports the old `' UPDATED` label in a procedure header, an empty
+`Author`, a line not written exactly as `' Author: <name>` or
+`' Updated: YYYY-MM-DD`, and an Updated line that is not right after the
+Author line. To migrate, replace the two lines
+
+```vb
+' UPDATED
+'   2026-01-15
+```
+
+with the two lines above, keeping the date. The name is yours to choose: the
+checker only asks that it is not empty. Module and class headers keep
+`UPDATED`.
 
 ### ⚠️ `InputsSignature`
 

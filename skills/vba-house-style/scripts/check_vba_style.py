@@ -32,6 +32,14 @@ from pathlib import Path
 SUFFIXES = {".bas", ".cls", ".frm"}
 FIELDS = ["PURPOSE", "WHY THIS EXISTS", "INPUTS", "RETURNS", "BEHAVIOR",
           "ERROR POLICY", "DEPENDENCIES", "NOTES", "UPDATED"]
+# A procedure header ends with two inline lines instead of the UPDATED field
+# (SKILL.md section 4): "' Author: <name>", then "' Updated: YYYY-MM-DD" on
+# the next line. AUTHOR and UPDATED stand for those lines in field lists.
+PROC_FIELDS = FIELDS[:-1] + ["AUTHOR", "UPDATED"]
+PROC_FIELD_NAMES = {"AUTHOR": "Author line", "UPDATED": "Updated line"}
+INLINE_RE = re.compile(r"^' ?(author|updated)\s*:(.*)$", re.I)
+AUTHOR_LINE_RE = re.compile(r"^' Author: \S")
+UPDATED_LINE_RE = re.compile(r"^' Updated: \S")
 PROC_RE = re.compile(
     r"^(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
     r"(Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", re.I)
@@ -66,9 +74,9 @@ NEXT_RE = re.compile(r"^\s*Next\s*$", re.I)
 PARAM_RE = re.compile(
     r"^(?:Optional\s+)?(?:ByVal|ByRef)\s+\w+(?:\(\s*\))?\s+As\s+\S", re.I)
 COMPACT_MAX = 15        # body lines up to which a Private procedure may be compact
-COMPACT_FIELDS = ["PURPOSE", "UPDATED"]
+COMPACT_FIELDS = ["PURPOSE", "AUTHOR", "UPDATED"]
 REDUCED_MAX = 5         # body lines up to which a Public or Friend procedure may use the reduced header
-REDUCED_FIELDS = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "UPDATED"]
+REDUCED_FIELDS = ["PURPOSE", "INPUTS", "RETURNS", "ERROR POLICY", "AUTHOR", "UPDATED"]
 TRIVIAL_MAX = 1         # body lines up to which a procedure is trivial (one-line getter)
 # Body sections (SKILL.md section 6): standard ones have a fixed rank, task
 # sections sit between INITIALIZE and EXIT PROCEDURE.
@@ -154,9 +162,10 @@ RULES: dict[str, tuple[str, str]] = {
     "ComponentHeader": ("WARN", "no ' MODULE: / ' CLASS: component header"),
     "HeaderMissing": ("WARN", "header fields missing"),
     "HeaderOrder": ("WARN", "header fields out of order"),
-    "HeaderExtra": ("WARN", "extra header section not before UPDATED"),
+    "HeaderExtra": ("WARN", "extra header section not before UPDATED or the Author line"),
     "FieldIndent": ("WARN", "header field text not at 3 spaces"),
-    "UpdatedDate": ("WARN", "UPDATED not a real YYYY-MM-DD date"),
+    "UpdatedDate": ("WARN", "UPDATED or Updated line not a real YYYY-MM-DD date"),
+    "AuthorUpdated": ("WARN", "Author / Updated lines malformed, empty, apart, or the old UPDATED label"),
     "ReturnsSub": ("WARN", "RETURNS of a Sub not Nothing"),
     "InputsComponent": ("WARN", "component INPUTS not None at module / class level"),
     "InputsSignature": ("WARN", "procedure INPUTS not matching the signature"),
@@ -302,24 +311,90 @@ def code_length(line: str) -> int:
     return len(bare)
 
 
-def field_problems(labels: list[str], required: list[str]) -> list[tuple[str, str]]:
+def field_problems(labels: list[str], required: list[str], order: list[str] = FIELDS,
+                   names: dict[str, str] | None = None) -> list[tuple[str, str]]:
     """Missing fields, standard fields out of order, and extra sections that
-    are not between the standard fields and UPDATED, as (rule, message)."""
+    are not between the standard fields and UPDATED (or, in a procedure
+    header, the Author line), as (rule, message). order is the standard field
+    order; names gives display names for missing fields."""
     problems: list[tuple[str, str]] = []
-    seen = [f for f in labels if f in FIELDS]
-    missing = [f for f in required if f not in seen]
+    names = names or {}
+    tail = {"AUTHOR", "UPDATED"}
+    seen = [f for f in labels if f in order]
+    missing = [names.get(f, f) for f in required if f not in seen]
     if missing:
         problems.append(("HeaderMissing", "header missing " + ", ".join(missing)))
-    if seen != sorted(seen, key=FIELDS.index):
+    if seen != sorted(seen, key=order.index):
         problems.append(("HeaderOrder", "header fields out of order"))
     for n, label in enumerate(labels):
-        if label in FIELDS:
+        if label in order:
             continue
-        before = [f for f in labels[n + 1:] if f in FIELDS and f != "UPDATED"]
+        before = [f for f in labels[n + 1:] if f in order and f not in tail]
         if before:
             problems.append(("HeaderExtra", f"extra section {label} must follow {before[-1]}"))
             break
+        if "AUTHOR" in order and any(f in tail for f in labels[:n]):
+            problems.append(("HeaderExtra",
+                             f"extra section {label} must come before the Author line"))
+            break
     return problems
+
+
+def proc_labels(header: list[str]) -> list[str]:
+    """Field labels of a procedure header, in order: "' Author:" and
+    "' Updated:" lines count as AUTHOR and UPDATED. The old UPDATED label
+    counts as both, so it is reported once, by AuthorUpdated. The header ends
+    at the banner after the Updated line; body sections may follow it."""
+    labels: list[str] = []
+    for line in header:
+        if "UPDATED" in labels and BANNER_RE.match(line):
+            break
+        inline = INLINE_RE.match(line)
+        if inline:
+            labels.append(inline.group(1).upper())
+        elif LABEL_RE.fullmatch(line):
+            label = line[2:].strip()
+            labels += ["AUTHOR", "UPDATED"] if label == "UPDATED" else [label]
+    return labels
+
+
+def author_problems(lines: list[str], first: int, last: int) -> list[tuple[int, str, str]]:
+    """The Author and Updated lines of the procedure header in
+    lines[first:last] (SKILL.md section 4): the old UPDATED label, an empty or
+    misspelled Author line, an Updated line that is misspelled, not a date or
+    not right after the Author line, as (line number, rule, message)."""
+    out: list[tuple[int, str, str]] = []
+    found: dict[str, int] = {}
+    for n in range(first, last):
+        line = lines[n].rstrip()
+        if ("updated" in found or "legacy" in found) and BANNER_RE.match(line):
+            break
+        if line == "' UPDATED":
+            found["legacy"] = n
+            out.append((n + 1, "AuthorUpdated", "old UPDATED label: end the header with "
+                                                "\"' Author: <name>\" and \"' Updated: YYYY-MM-DD\""))
+            continue
+        inline = INLINE_RE.match(line)
+        if not inline or inline.group(1).lower() in found:
+            continue
+        key, value = inline.group(1).lower(), inline.group(2).strip()
+        found[key] = n
+        if key == "author":
+            if not value:
+                out.append((n + 1, "AuthorUpdated", "Author line is empty"))
+            elif not AUTHOR_LINE_RE.match(line):
+                out.append((n + 1, "AuthorUpdated", "write the Author line as ' Author: <name>"))
+            continue
+        if value and not UPDATED_LINE_RE.match(line):
+            out.append((n + 1, "AuthorUpdated",
+                        "write the Updated line as ' Updated: YYYY-MM-DD"))
+        if not valid_date(value):
+            out.append((n + 1, "UpdatedDate",
+                        f"Updated {value or '(empty)'} is not a YYYY-MM-DD date"))
+    if "author" in found and "updated" in found and found["updated"] != found["author"] + 1:
+        out.append((found["updated"] + 1, "AuthorUpdated",
+                    "the Updated line must come right after the Author line"))
+    return out
 
 
 FieldText = dict[str, tuple[int, list[tuple[int, str]]]]
@@ -334,7 +409,7 @@ def header_fields(lines: list[str], first: int, last: int) -> FieldText:
     current: list[tuple[int, str]] | None = None
     for n in range(first, last):
         line = lines[n]
-        if BANNER_RE.match(line):
+        if BANNER_RE.match(line) or INLINE_RE.match(line):
             current = None
         elif LABEL_RE.fullmatch(line):
             label = line[2:].strip()
@@ -1038,7 +1113,7 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         documented_header = any(BANNER_RE.match(ln) for ln in header)
         for line_no, rule, msg in title_problems(lines, header_at, h):
             add("WARN", line_no, rule, f"{name}: {msg}")
-        labels = [ln[2:].strip() for ln in header if LABEL_RE.fullmatch(ln)]
+        labels = proc_labels(header)
         body = sum(1 for ln in lines[h:end] if ln.strip() and not ln.lstrip().startswith("'"))
         private = lines[i].lstrip().lower().startswith("private ")
         compact = private and body <= COMPACT_MAX
@@ -1050,8 +1125,8 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         event = (path.suffix.lower() in (".cls", ".frm")
                  and m.group(1).lower() == "sub" and "_" in name)
         reduced = not private and not event and body <= REDUCED_MAX
-        required = COMPACT_FIELDS if compact else REDUCED_FIELDS if reduced else FIELDS
-        for rule, msg in field_problems(labels, required):
+        required = COMPACT_FIELDS if compact else REDUCED_FIELDS if reduced else PROC_FIELDS
+        for rule, msg in field_problems(labels, required, PROC_FIELDS, PROC_FIELD_NAMES):
             add("WARN", sig_line, rule, f"{name}: {msg}")
         sig_code = statements.get(i, "")
         sig_m = PROC_RE.match(sig_code)
@@ -1059,11 +1134,17 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
         for line_no, rule, msg in field_value_problems(lines, header_at, h, params,
                                                        m.group(1).split()[0].lower()):
             add("WARN", line_no, rule, f"{name}: {msg}")
+        if documented_header:
+            for line_no, rule, msg in author_problems(lines, header_at, h):
+                add("WARN", line_no, rule, f"{name}: {msg}")
         # Sections start after the banner that closes the header, so the
         # procedure title is never read as a section.
-        # Without UPDATED the header block ends where its comment lines do.
+        # Without an Updated line (or the old UPDATED label) the header block
+        # ends where its comment lines do.
         first = k + 1
-        updated = next((n for n in range(k + 1, end) if lines[n].rstrip() == "' UPDATED"), None)
+        updated = next((n for n in range(k + 1, end) if lines[n].rstrip() == "' UPDATED"
+                        or (INLINE_RE.match(lines[n])
+                            and INLINE_RE.match(lines[n]).group(1).lower() == "updated")), None)
         banners_from = h
         if updated is not None:
             first = next((n + 1 for n in range(updated, end) if BANNER_RE.match(lines[n])), first)
