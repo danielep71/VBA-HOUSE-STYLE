@@ -5,6 +5,17 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-18
+
+### Changed
+
+- Library calls are written without the `VBA.` qualifier (#81): `Len`,
+  `Trim$`, `InStr`, not `VBA.Len`. `VBA.` stays only where a project name
+  collides with a library function (`Format`, `Replace`), and the skill
+  removes it in other places when it restyles a file. The checker does not
+  change and still accepts both forms. `SKILL.md`, `README.md` and the wiki
+  FAQ say the same.
+
 ## [2.0.0] - 2026-12-16
 
 ### Changed

@@ -190,9 +190,10 @@ or `LenB(x) = 0`.
 
 ### 🤔 `Len` or `VBA.Len`?
 
-Both are accepted, and the checker reports neither. Write `VBA.` when the
-code may lose a reference or a project name collides with a library
-function (`Format`, `Replace`); otherwise follow the file you edit.
+Write `Len`. The skill leaves out the `VBA.` qualifier and removes it when
+it restyles a file, except where a project name collides with a library
+function (`Format`, `Replace`): there `VBA.` is needed and stays. The
+checker accepts both forms, so existing code does not fail.
 
 ### ⚠️ `LineLength` on a long string
 
