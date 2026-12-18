@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-18
+
 ### Changed
 
 - Library calls are written without the `VBA.` qualifier (#81): `Len`,
