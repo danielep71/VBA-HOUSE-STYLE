@@ -65,7 +65,7 @@ code, and a FAQ.
 | 🧯 | **Error handling** | The handler captures `Err` before anything else; `Err.Raise` names `PROC_NAME` as the source; local objects are set to `Nothing` on the way out |
 | ↘️ | **Two-level indent** | One-line intent comment at 4 spaces, code at 8, 4 more per nested block; continuation lines 4 more than their statement |
 | 📐 | **Aligned declarations** | `As` and the trailing `'comment` in fixed columns; explicit `Public` / `Private` / `Friend`; module constants in `UPPER_SNAKE_CASE` |
-| 🔤 | **Optional `VBA.`** | `Len` and `VBA.Len` are both accepted; qualify when a reference may go missing or a name collides |
+| 🔤 | **No `VBA.`** | Write `Len`, not `VBA.Len`; keep `VBA.` only where a project name collides with a library function. The checker accepts both |
 | ↩️ | **CRLF, no tabs** | No trailing whitespace; the `.frm` designer block is never touched |
 | 🛡️ | **Behavior preserving** | Formatting never renames public members, changes signatures or alters logic |
 

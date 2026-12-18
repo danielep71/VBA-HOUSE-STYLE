@@ -358,14 +358,14 @@ call is continued over several lines.
 
 ## 7. Statement-level conventions
 
-- The `VBA.` qualifier on library calls (`VBA.Len`, `VBA.Trim$`,
-  `VBA.InStr`...) is optional, and the checker reports neither form. Write it
-  when the code may lose a reference (a plain `Len` can then stop compiling
-  with "Can't find project or library", while `VBA.Len` still compiles) or
-  when the project defines a name that collides with a library function
-  (`Format`, `Replace`). Otherwise keep the style of the file you edit. Prefer
-  the `$` string variants. Use `LenB(x) = 0` or `Len(x) = 0` for empty checks,
-  and `vbNullString` rather than `""`.
+- Write library calls without the `VBA.` qualifier: `Len`, `Trim$`,
+  `InStr`, not `VBA.Len`, `VBA.Trim$`, `VBA.InStr`. Keep `VBA.` only where
+  the project defines a name that collides with a library function
+  (`Format`, `Replace`), so the call still reaches the library. When you
+  format or restyle a file, remove the qualifier except in that case. The
+  checker reports neither form. Prefer the `$` string variants. Use
+  `LenB(x) = 0` or `Len(x) = 0` for empty checks, and `vbNullString` rather
+  than `""`.
 - Explicit compare mode in `InStr` / `StrComp` (`vbBinaryCompare` or
   `vbTextCompare`).
 - `Next` always names its counter (`Next CharIndex`, `Next Ctl`).
