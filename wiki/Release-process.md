@@ -32,8 +32,8 @@ flowchart LR
 ## ✅ Before the integration pull request
 
 - [ ] Every issue of the milestone is closed.
-- [ ] `version` in `.claude-plugin/plugin.json` is raised (for example `1.7.0`
-      to `1.8.0`).
+- [ ] `version` in `.claude-plugin/plugin.json` is raised (for example `2.1.0`
+      to `2.1.1`).
 - [ ] The **plugin** badge at the top of the README shows the same version:
       `tools/build_plugin.py` stops if the two differ.
 - [ ] The `ref:` in the README's workflow example and in
@@ -43,10 +43,11 @@ flowchart LR
       (Europe/Rome date), with a non-empty body.
 - [ ] CI is green on the final head of the release branch.
 
-Check the tag before pushing it, from a clone of the release branch:
+Check the tag before pushing it, from a clone of the release branch (replace
+`X.Y.Z` with the new version, here and below):
 
 ```powershell
-python tools\release_check.py --tag v1.8.0
+python tools\release_check.py --tag vX.Y.Z
 ```
 
 It prints `release check ok: ...`, or `release check failed: ...` with the
@@ -59,27 +60,31 @@ After the integration pull request is merged into `main`:
 ```powershell
 git switch main
 git pull
-git tag -a v1.8.0 -m "v1.8.0"
-git push origin v1.8.0
+git tag -a vX.Y.Z -m "Release X.Y.Z"
+git push origin vX.Y.Z
 ```
 
 The **Release** workflow then runs two jobs:
 
 | Job | Permissions | Does |
 |---|---|---|
-| 🔎 `prepare` | `contents: read` | self-tests `release_check.py`; checks that the tag is `vX.Y.Z`, equals the `plugin.json` version and has exactly one dated, non-empty `CHANGELOG.md` section; writes that section as the notes; builds the ZIP; uploads notes and ZIP as an artifact |
+| 🔎 `prepare` | `contents: read` | self-tests `release_check.py`; checks that the tag is `vX.Y.Z`, equals the `plugin.json` version, has exactly one dated, non-empty `CHANGELOG.md` section, and is the `ref:` named in `README.md` and `wiki/CI-integration.md`; writes that section as the notes; builds the ZIP; uploads notes and ZIP as an artifact |
 | 📦 `publish` | `contents: write` | only on a tag push: stops if a Release for the tag already exists (drafts included), then creates the Release, marked as latest, with the notes and the ZIP attached |
 
 If any check fails, nothing is published: fix the cause, delete the tag
-(`git push origin :refs/tags/v1.8.0` and `git tag -d v1.8.0`) and tag again.
+(`git push origin :refs/tags/vX.Y.Z` and `git tag -d vX.Y.Z`) and tag again.
+If the repository has a tag ruleset that restricts deletions, deleting the tag
+needs the admin bypass: do it as a repository admin.
 
 ## 🧪 Dry run
 
 To try a tag without publishing: **Actions > Release > Run workflow**, enter
-the tag (for example `v1.8.0`). Only `prepare` runs; download the artifact
-`release-v1.8.0` to read the notes and inspect the ZIP. A pull request that
-changes `release.yml` or `tools/release_check.py` runs the same dry run on
-the version in `plugin.json`.
+the tag (for example `vX.Y.Z`). Only `prepare` runs; download the artifact
+`release-vX.Y.Z` to read the notes and inspect the ZIP. A pull request that
+changes `release.yml`, `tools/release_check.py`, `plugin.json`,
+`CHANGELOG.md`, `README.md` or `wiki/CI-integration.md` runs the same dry run
+on the version in `plugin.json`, so the "Prepare release" pull request gets
+one.
 
 ## ☁️ After the Release
 

@@ -88,7 +88,7 @@ request it names. The summary line and the exit code do not change.
 | Code | Meaning |
 |---|---|
 | `0` | ✅ no ERROR finding; WARN findings may remain |
-| `1` | ❌ at least one ERROR finding (or a named `.bas` / `.cls` / `.frm` file that cannot be read) |
+| `1` | ❌ at least one ERROR finding, or a named `.bas` / `.cls` / `.frm` file that cannot be read: it is reported as `ERROR <path>: cannot read the file (<reason>)`, counted in the summary, and the other files are still checked |
 | `2` | ⛔ bad arguments: an unknown option, no `PATH`, an unknown rule in `--ignore`, or an ERROR rule in `--ignore` |
 
 > ⚠️ **Warnings never fail the run.** To fail CI on warnings too, see

@@ -194,6 +194,36 @@ it restyles a file, except where a project name collides with a library
 function (`Format`, `Replace`): there `VBA.` is needed and stays. The
 checker accepts both forms, so existing code does not fail.
 
+### ⚠️ `ParamByVal` and `ParamType`
+
+Every parameter says `ByVal` or `ByRef` and `As <type>`. VBA passes a parameter
+`ByRef` when you say nothing, so `ByRef` keeps behavior exactly. `ByVal` is
+the same only if the routine never assigns the parameter: when it does, the
+caller's variable used to change, and with `ByVal` it no longer does. An array
+parameter must stay `ByRef`.
+
+### ⚠️ `Separator`
+
+One statement per line. Split `x = 1: y = 2` into two lines. In a one-line
+`If a Then b: c`, both statements run only when `a` is true: write a block
+`If` with both inside it. A label (`ErrorHandler:`) is not a separator.
+
+### ⚠️ `CaseElse`
+
+Every `Select Case` needs a `Case Else`. If a value outside the cases was
+silently ignored before, an empty `Case Else` with an intent comment keeps
+behavior. Raising an error there changes what the caller sees: decide it with
+the owner of the code. For a deliberate exception, end the `Select Case` line
+with `' style-ignore: CaseElse` and say why.
+
+### ⚠️ `Align` in a block of declarations
+
+Within a block of declarations (module top and `DECLARE`), `As` sits in one
+column and the trailing `'comment` in another, both on multiples of 4. Copy
+the shape of a block from
+[`M_Example.bas`](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/references/M_Example.bas),
+or let Claude align it; `--fix` does not move columns.
+
 ### ⚠️ `LineLength` on a long string
 
 String contents and the trailing comment of an aligned declaration do not
