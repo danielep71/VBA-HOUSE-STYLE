@@ -3,7 +3,7 @@
 GitHub keeps repository traffic for 14 days only. The **Daily traffic export**
 workflow (`.github/workflows/daily-traffic.yml`) keeps a longer history.
 
-## ⚙️ What it does
+## 📋 What it does
 
 The workflow runs daily at 06:00 UTC and on manual dispatch, from the default
 branch only. It reads GitHub's traffic API and appends the snapshot to CSV
@@ -50,7 +50,7 @@ pushed. A rejected push fetches the remote branch and rebuilds the CSVs from
 the same snapshot, at most three times. A newer remote snapshot wins. There is
 no force push.
 
-## 🛠️ App setup
+## 🔧 App setup
 
 The owner performs these steps, for a new App, a new key or a re-installation:
 
