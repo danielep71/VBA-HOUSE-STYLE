@@ -1182,8 +1182,6 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
-        if first < cond_at:
-            cond_at, cond_depth = start, 0
         cond_depth, cond_at = conditional_depth(lines, cond_at, first, cond_depth), first
         for line_no, rule, msg in continuation_problems(lines, first, end, cond_depth):
             add("WARN", line_no, rule, f"{name}: {msg}")

@@ -25,6 +25,17 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   only a `style-ignore` directive (#99): a declaration with an ordinary
   comment was exempt, the same line with a directive was not.
 
+### 🔄 Changed
+
+- Removed a branch of the checker that could never run (#100): the procedures
+  are read in order, so the start of the `#If` scan never moves backwards. The
+  output does not change.
+
+### 📖 Documentation
+
+- The README says what state the project is in: feature-complete, open for
+  bug and security reports, not archived (#100).
+
 ## [2.1.1] - 2026-12-19
 
 ### 🐛 Fixed

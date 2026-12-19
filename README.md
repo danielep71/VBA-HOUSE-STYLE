@@ -245,6 +245,14 @@ vba-house-style/
 └── LICENSE                         ⚖️ MIT
 ```
 
+## 🧭 Status
+
+The skill and the checker are feature-complete: the house style is fixed and
+the rules cover it. The repository stays open and is not archived. Bug
+reports and security reports are handled (see [SECURITY.md](SECURITY.md));
+new rules are not planned. This is a one-person project, so replies are on a
+best-effort basis.
+
 ## 🚀 Release a new version
 
 For maintainers.
