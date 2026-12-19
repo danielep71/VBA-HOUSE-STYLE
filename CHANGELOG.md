@@ -9,7 +9,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 - CI also runs the tests, the style check of the worked example and the
   release self-test on Python 3.9, the oldest version the docs promise
-  (#87).
+  (#87), on `ubuntu-24.04`: `ubuntu-latest` has no 3.9 build.
 - `tools/release_check.py` also checks that the `ref:` lines of `README.md`
   and `wiki/CI-integration.md` name the tag, and a test checks that the rule
   count in `README.md` matches the checker (#85). Both failed silently

@@ -21,8 +21,9 @@ jobs:
         python-version: ["3.12"]
         include:
           # The oldest Python the docs promise: tests, style check and
-          # release self-test only.
-          - os: ubuntu-latest
+          # release self-test only. Pinned to ubuntu-24.04 because
+          # ubuntu-latest (26.04) has no Python 3.9 build.
+          - os: ubuntu-24.04
             python-version: "3.9"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
