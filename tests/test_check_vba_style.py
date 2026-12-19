@@ -8,6 +8,8 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
+import random
 import re
 import tempfile
 import unittest
@@ -1813,6 +1815,15 @@ class CheckerTest(unittest.TestCase):
         listed = re.findall(r"^\| `(\w+)` \| (ERROR|WARN) \|", skill, re.M)
         self.assertEqual(sorted(listed), sorted((k, v[0]) for k, v in cvs.RULES.items()))
 
+    def test_readme_counts_the_rules(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        match = re.search(r"There\s+are (\d+) rules: (\d+) ERROR, (\d+) WARN", readme)
+        self.assertIsNotNone(match, "README.md has no 'There are N rules: E ERROR, W WARN'")
+        levels = [v[0] for v in cvs.RULES.values()]
+        expected = (len(levels), levels.count("ERROR"), levels.count("WARN"))
+        self.assertEqual(tuple(int(g) for g in match.groups()), expected,
+                         "README.md rule count differs from RULES in check_vba_style.py")
+
     def test_unregistered_rule_is_refused(self) -> None:
         path = self.dir / "M_Test.bas"
         path.write_bytes(module("M_Test", []).encode("latin-1"))
@@ -1928,6 +1939,136 @@ class CheckerTest(unittest.TestCase):
         self.assertNotIn("LineLength", rules)
         rules = self.rules_of(module("M_Test", [code + " 'Sum of the totals " + "y" * 20]))
         self.assertIn("LineLength", rules)
+
+    # Unreadable files, run time and damaged input (#89).
+    def test_missing_file_is_an_error_not_a_traceback(self) -> None:
+        good = self.dir / "M_Good.bas"
+        good.write_bytes(module("M_Good", []).replace("Option Explicit", "").encode("latin-1"))
+        missing = self.dir / "M_Missing.bas"
+        code, lines = self.run_main(str(missing), str(good))
+        self.assertEqual(code, 1)
+        self.assertTrue(lines[0].startswith(f"ERROR {missing}: cannot read the file ("), lines)
+        self.assertEqual(lines[-1], "2 error(s)")                     # the good file was checked
+        code, lines = self.run_main("--format", "github", "--fix", str(missing))
+        self.assertEqual(code, 1)
+        where = cvs._escape_property(missing.as_posix())            # "C:" becomes "C%3A"
+        self.assertTrue(lines[0].startswith(f"::error file={where}::cannot read"), lines)
+
+    def test_fix_option_rewrites_the_file_on_disk(self) -> None:
+        path = self.dir / "M_Test.bas"
+        raw = b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n\tDim A As Long  \r\n'
+        path.write_bytes(raw)
+        code, _ = self.run_main(str(path))
+        self.assertEqual(code, 1)                              # Tab and TrailingSpace are errors
+        code, lines = self.run_main("--fix", str(path))
+        self.assertEqual(code, 0)                              # the errors are gone after the fix
+        self.assertEqual([ln for ln in lines if ln.startswith("fixed:")], [f"fixed: {path}"])
+        self.assertEqual(path.read_bytes(), cvs.fix(raw))
+        self.assertNotEqual(path.read_bytes(), raw)
+        # Nothing left to fix: no message, and the file is not written again.
+        os.utime(path, ns=(10 ** 9, 10 ** 9))
+        before = path.read_bytes()
+        code, lines = self.run_main("--fix", str(path))
+        self.assertEqual(code, 0)
+        self.assertEqual([ln for ln in lines if ln.startswith("fixed:")], [])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(path.stat().st_mtime_ns, 10 ** 9)
+
+    def test_fix_option_reports_what_remains_with_the_right_exit_code(self) -> None:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n\tDim A As Long\r\n')
+        code, lines = self.run_main("--fix", "--format", "github", str(path))
+        self.assertEqual(code, 0)                              # only warnings remain
+        self.assertTrue(any(ln.startswith("::warning file=") for ln in lines), lines)
+        self.assertFalse(any(ln.startswith("::error") for ln in lines), lines)
+
+    def test_missing_folder_is_still_skipped(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            code, lines = self.run_main(str(self.dir / "nowhere"))
+        self.assertEqual((code, lines), (0, ["0 error(s)"]))
+        self.assertIn("skip (not .bas/.cls/.frm)", err.getvalue())
+
+    def test_check_reads_each_line_a_bounded_number_of_times(self) -> None:
+        def tokenize_calls(procedures: int) -> int:
+            body: list[str] = []
+            for n in range(procedures):
+                body += procedure(f"Public Sub M_Test_P{n}()", cvs.FIELDS) + [""]
+            path = self.dir / "M_Test.bas"
+            path.write_bytes(module("M_Test", body).encode("latin-1"))
+            with mock.patch.object(cvs, "tokenize", wraps=cvs.tokenize) as spy:
+                cvs.check(path, 120)
+            return spy.call_count
+        self.assertLess(tokenize_calls(80), 3 * tokenize_calls(40))   # linear, not quadratic
+
+    def test_conditional_regions_are_carried_across_procedures(self) -> None:
+        lines = ["#If VBA7 Then", "Sub A()", "End Sub", "", "Sub B()", "End Sub", "#End If",
+                 "Sub C()", "End Sub"]
+        self.assertEqual(cvs.conditional_depth(lines, 0, 4), 1)
+        self.assertEqual(cvs.conditional_depth(lines, 4, 7, 1), 0)
+        self.assertEqual(cvs.conditional_depth(lines, 0, 7), 0)
+
+    def test_damaged_files_never_crash_check_or_fix(self) -> None:
+        rnd = random.Random(89)
+        wiki = (ROOT / "wiki" / "Before-and-after.md").read_text(encoding="utf-8")
+        seeds = [(SKILL / "references" / "M_Example.bas").read_bytes()]
+        seeds += [b.replace("\n", "\r\n").encode("latin-1", "replace")
+                  for b in re.findall(r"```vb\n(.*?)```", wiki, re.S)]
+        seeds.append(b'VERSION 5.00\r\nBegin {C62A69F0} F_T\r\n\tCaption = 1  \r\nEnd\r\n'
+                     b'Attribute VB_Name = "F_T"\r\nOption Explicit\r\n#If VBA7 Then\r\n'
+                     b'Sub A()\r\n\tx = 1: y = "a" _\r\n  + "b"\r\nEnd Sub\r\n#End If\r\n')
+        scraps = [b"'" + b"-" * 79, b"Sub", b"End Sub", b"#If", b"#End If", b'x = "ab', b"_",
+                  b"On Error GoTo", b"\tDim x", b"x = 1: y = 2", b"' INPUTS", b"\xff\x00"]
+        path = self.dir / "M_Fz.bas"
+        for _ in range(300):
+            data = rnd.choice(seeds)
+            for _ in range(rnd.randrange(1, 4)):
+                lines = data.split(b"\r\n")
+                kind = rnd.randrange(7)
+                if kind == 0:
+                    data = data[:rnd.randrange(len(data) + 1)]
+                elif kind == 1 and lines:
+                    del lines[rnd.randrange(len(lines))]
+                    data = b"\r\n".join(lines)
+                elif kind == 2:
+                    lines.insert(rnd.randrange(len(lines) + 1), rnd.choice(scraps))
+                    data = b"\r\n".join(lines)
+                elif kind == 3 and data:
+                    cut = bytearray(data)
+                    cut[rnd.randrange(len(cut))] = rnd.randrange(256)
+                    data = bytes(cut)
+                elif kind == 4:
+                    data = data.replace(b"\r\n", rnd.choice([b"\n", b"\r"]))
+                elif kind == 5:
+                    data = b"\xef\xbb\xbf" + data
+                else:
+                    rnd.shuffle(lines)
+                    data = b"\r\n".join(lines)
+            path.write_bytes(data)
+            for found in cvs.check(path, rnd.choice([0, 120])):
+                for fmt in ("text", "github"):
+                    cvs.format_finding(fmt, path, *found)
+            fixed = cvs.fix(data)
+            self.assertEqual(cvs.fix(fixed), fixed, data)              # idempotent
+            self.assertFalse(re.search(rb"(?<!\r)\n|\r(?!\n)", fixed), data)   # CRLF only
+            lines_before = re.split(rb"\r\n|\n|\r", data)
+            lines_after = re.split(rb"\r\n", fixed)
+            while lines_before and not lines_before[-1].strip():
+                lines_before.pop()
+            while lines_after and not lines_after[-1].strip():
+                lines_after.pop()
+            self.assertEqual(len(lines_before), len(lines_after), data)  # no line added or lost
+
+    def test_wiki_example_matches_the_checker(self) -> None:
+        wiki = (ROOT / "wiki" / "Before-and-after.md").read_text(encoding="utf-8")
+        before, after = re.findall(r"```vb\n(.*?)```", wiki, re.S)
+        promised = int(re.search(r"badge/before-(\d+)%20warnings", wiki).group(1))
+        listed = len(re.findall(r"^WARN ", wiki, re.M))
+        path = self.dir / "M_Sales.bas"
+        for name, source, expected in (("before", before, promised), ("after", after, 0)):
+            path.write_bytes(source.replace("\n", "\r\n").encode("latin-1"))
+            with self.subTest(name):
+                self.assertEqual(len(cvs.check(path, 120)), expected)
+        self.assertEqual(listed, promised)
 
 
 if __name__ == "__main__":

@@ -70,8 +70,8 @@ something useful, in the usual order.
 
 A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
 header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and the Author and
-Updated lines, plus any other field that says something useful. Event procedures and longer `Public`
-and `Friend` procedures use all nine.
+Updated lines, plus any other field that says something useful. Event
+procedures and longer `Public` and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 
@@ -89,10 +89,9 @@ banner:
 ```
 
 The rule reports the old `' UPDATED` label or an `' AUTHOR` label in a
-procedure header, an empty
-`Author`, a line not written exactly as `' Author: <name>` or
-`' Updated: YYYY-MM-DD`, and an Updated line that is not right after the
-Author line. To migrate, replace the two lines
+procedure header, an empty `Author`, a line not written exactly as
+`' Author: <name>` or `' Updated: YYYY-MM-DD`, and an Updated line that is
+not right after the Author line. To migrate, replace the two lines
 
 ```vb
 ' UPDATED
@@ -106,8 +105,8 @@ checker only asks that it is not empty. Module and class headers keep
 ### ⚠️ `InputsSignature`
 
 The names under `INPUTS` (lines at exactly 3 spaces holding one identifier)
-must match the parameters of the signature (letter case aside). A procedure without
-parameters says `None`.
+must match the parameters of the signature (letter case aside). A procedure
+without parameters says `None`.
 
 ### ⚠️ `TitleCenter`
 
@@ -195,6 +194,36 @@ it restyles a file, except where a project name collides with a library
 function (`Format`, `Replace`): there `VBA.` is needed and stays. The
 checker accepts both forms, so existing code does not fail.
 
+### ⚠️ `ParamByVal` and `ParamType`
+
+Every parameter says `ByVal` or `ByRef` and `As <type>`. VBA passes a parameter
+`ByRef` when you say nothing, so `ByRef` keeps behavior exactly. `ByVal` is
+the same only if the routine never assigns the parameter: when it does, the
+caller's variable used to change, and with `ByVal` it no longer does. An array
+parameter must stay `ByRef`.
+
+### ⚠️ `Separator`
+
+One statement per line. Split `x = 1: y = 2` into two lines. In a one-line
+`If a Then b: c`, both statements run only when `a` is true: write a block
+`If` with both inside it. A label (`ErrorHandler:`) is not a separator.
+
+### ⚠️ `CaseElse`
+
+Every `Select Case` needs a `Case Else`. If a value outside the cases was
+silently ignored before, an empty `Case Else` with an intent comment keeps
+behavior. Raising an error there changes what the caller sees: decide it with
+the owner of the code. For a deliberate exception, end the `Select Case` line
+with `' style-ignore: CaseElse` and say why.
+
+### ⚠️ `Align` in a block of declarations
+
+Within a block of declarations (module top and `DECLARE`), `As` sits in one
+column and the trailing `'comment` in another, both on multiples of 4. Copy
+the shape of a block from
+[`M_Example.bas`](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/references/M_Example.bas),
+or let Claude align it; `--fix` does not move columns.
+
 ### ⚠️ `LineLength` on a long string
 
 String contents and the trailing comment of an aligned declaration do not
@@ -222,8 +251,8 @@ line of a continued statement). Header and banner findings need `--ignore`
 
 ### 🤔 Does `--fix` change my code?
 
-No. It changes line endings, trailing whitespace and leading tabs only, and
-never the text of the `.frm` designer block
+No. It changes line endings, trailing whitespace, leading tabs and the width
+of banner lines only, and never the text of the `.frm` designer block
 ([details](Checker#---fix)).
 
 ## 🤖 The skill

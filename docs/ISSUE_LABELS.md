@@ -1,10 +1,11 @@
-# Issue labels
+# 🏷️ Issue labels
 
 This repository defines 20 issue labels, each with a name, a description and a
 colour. `.github/labels.json` is the source of truth: change a label through a
-pull request, never in the GitHub UI. The `P1` description is specific to this repository: it covers checker defects.
+pull request, never in the GitHub UI. The `P1` description is specific to this
+repository: it covers checker defects.
 
-## Automation
+## 🤖 Automation
 
 | Workflow | Purpose |
 | --- | --- |
@@ -16,11 +17,11 @@ pull request, never in the GitHub UI. The `P1` description is specific to this r
 nothing uses them. Preview a run with
 `node .github/scripts/labels-sync.mjs --mode reconcile --dry-run`.
 
-## Using the labels
+## 📖 Using the labels
 
 Every issue has exactly one priority and the type labels that fit the work.
 
-### Priorities
+### 🔥 Priorities
 
 | Label | Use |
 | --- | --- |
@@ -28,21 +29,21 @@ Every issue has exactly one priority and the type labels that fit the work.
 | `P2` | Material correctness, robustness or maintainability defect. |
 | `P3` | Non-blocking quality, testing, documentation, setup or technical-debt work. |
 
-### Types
+### 🧩 Types
 
 `bug`, `enhancement`, `documentation`, `behavior-change` (changes what the
 checker reports or what `--fix` rewrites), `refactor`, `tests`, `ci`,
 `repository`, `release` (version, changelog, tag, marketplace sync) and
 `security`.
 
-### Status
+### 🚦 Status
 
 `blocked` while a named prerequisite is unresolved (remove it once resolved),
 `question` when a decision or information is needed, `help wanted`,
 `good first issue`, and the closing labels `duplicate`, `invalid` and
 `wontfix`, which go with closing the issue and a one-line reason.
 
-## Catalogue
+## 📚 Catalogue
 
 | Label | Colour | Description |
 | --- | --- | --- |
@@ -67,7 +68,7 @@ checker reports or what `--fix` rewrites), `refactor`, `tests`, `ci`,
 | `tests` | `#006B75` | Regression coverage, test harnesses, fixtures, or manual validation |
 | `wontfix` | `#6E7781` | I have decided not to implement or continue this work |
 
-## First run
+## 🚀 First run
 
 Run **Sync issue labels** from `main` once Actions is enabled; it also runs by
 itself whenever `.github/labels.json` changes on `main`.

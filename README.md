@@ -6,7 +6,7 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v2.1.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v2.1.1-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -112,7 +112,7 @@ python skills\vba-house-style\scripts\check_vba_style.py --max-line 100 src\   #
 
 Every finding names its rule, for example
 `WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. There
-are 50 rules: 7 ERROR, 43 WARN. In short:
+are 51 rules: 7 ERROR, 44 WARN. In short:
 
 | Level | Covers |
 |---|---|
@@ -140,7 +140,7 @@ repository, with the checker pinned to a release of this one:
 - uses: actions/checkout@v7
   with:
     repository: danielep71/VBA-HOUSE-STYLE
-    ref: v2.1.0
+    ref: v2.1.1
     path: .vba-house-style
 - uses: actions/setup-python@v7
   with:
@@ -241,6 +241,7 @@ vba-house-style/
 ├── wiki/                           📚 source of the wiki pages, published by hand
 ├── .gitattributes                  ↩️ CRLF for .bas, .cls and .frm
 ├── CHANGELOG.md                    📝 what changed in each version
+├── SECURITY.md                     🔐 how to report a vulnerability
 └── LICENSE                         ⚖️ MIT
 ```
 
@@ -251,8 +252,10 @@ For maintainers.
 1. ✏️ Change the skill under `skills/vba-house-style/`.
 2. 🔢 Raise `version` in `.claude-plugin/plugin.json` (for example 1.0.0 to
    1.0.1), the **plugin** badge at the top of this file and the `ref:` in the
-   [workflow example](#in-a-github-actions-workflow). The build stops if the
-   badge and `plugin.json` differ.
+   [workflow example](#in-a-github-actions-workflow) and in the wiki page
+   [CI integration](wiki/CI-integration.md). The build stops if the badge and
+   `plugin.json` differ; the release check stops if either `ref:` differs
+   from the tag.
 3. 📝 In `CHANGELOG.md`, move `[Unreleased]` under the new version with its
    date.
 4. 🔀 Merge the task pull requests into `release/vX.Y.Z`, then integrate that

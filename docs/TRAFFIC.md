@@ -1,9 +1,9 @@
-# Traffic history
+# 📈 Traffic history
 
 GitHub keeps repository traffic for 14 days only. The **Daily traffic export**
 workflow (`.github/workflows/daily-traffic.yml`) keeps a longer history.
 
-## What it does
+## 📋 What it does
 
 The workflow runs daily at 06:00 UTC and on manual dispatch, from the default
 branch only. It reads GitHub's traffic API and appends the snapshot to CSV
@@ -28,7 +28,7 @@ counts stay in the history and the badges but never trigger an alert alone.
 An alert issue has no milestone and no schedule: it is operational analytics,
 not development work, and is closed once reviewed.
 
-## Permissions and credentials
+## 🔐 Permissions and credentials
 
 - The workflow token defaults to `contents: read`. Only the traffic job gets
   `contents: write`, to push to `traffic-history`; only the alert job gets
@@ -50,7 +50,7 @@ pushed. A rejected push fetches the remote branch and rebuilds the CSVs from
 the same snapshot, at most three times. A newer remote snapshot wins. There is
 no force push.
 
-## App setup
+## 🔧 App setup
 
 The owner performs these steps, for a new App, a new key or a re-installation:
 
@@ -76,7 +76,7 @@ environment. A token failure means a wrong Client ID, key or installation. A
 lacks Administration read. Fix the configuration and run the workflow again;
 data older than 14 days cannot be recovered.
 
-## Private-key rotation
+## 🔑 Private-key rotation
 
 Rotate the key every 90 days, at once on suspected exposure, or when someone
 other than the owner changes the workflow: generate a new key, replace

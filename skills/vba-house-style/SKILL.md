@@ -20,32 +20,17 @@ ones.
    FORM), the project prefix already in use (for example `DP_`, `INV_`) and
    any existing comments worth keeping.
 2. Run the checker in report mode to see the mechanical problems:
-   `python scripts/check_vba_style.py <files or folders>`. Besides layout it
-   warns on statement-level slips: `Next` without its counter, `:` between
-   statements, `InStr` / `StrComp` without a compare mode, parameters
-   without `ByVal` / `ByRef` or `As`, a function without `As`, and `= ""`
-   where `vbNullString` is expected, `Select Case` without `Case Else`, and
-   local variables with a Hungarian prefix or a name that is not
-   PascalCase, a procedure without `Public` / `Private` / `Friend`, a
-   module-level constant that is not `UPPER_SNAKE_CASE`, and `As` or a
-   trailing `'comment` out of column within a group of declarations (module
-   top and `DECLARE` sections), a procedure title that is not UPPERCASE or not
-   centered, a section label that is not UPPERCASE, not one space after
-   the apostrophe, or missing its opening or closing banner line, and a
-   statement or intent comment out of indentation in a body section, blank
-   lines out of place around section banners, group banner blocks, the
-   header and `End` (section 6). In the
-   headers it warns on field text not at 3 spaces, an `UPDATED` that is not a
-   real `YYYY-MM-DD` date, a `Sub` whose `RETURNS` is not `Nothing`, and
-   `INPUTS` that do not match the signature (or are not `None at module
-   level` / `None at class level` in the component header). It also
-   checks the body sections of
-   section 6: `DECLARE` starting with the right `PROC_NAME`, `On Error GoTo`
-   in `INITIALIZE`, the error label at column 0, the section order, and the
-   clean exit in `EXIT PROCEDURE` before the label. One-line procedures and
-   compact `Private` procedures are exempt. In a GitHub Actions workflow add
-   `--format github`: each finding becomes an `::error` / `::warning`
-   annotation on the line it names; the exit code does not change.
+   `python scripts/check_vba_style.py <files or folders>`. It reports the
+   layout (line endings, banner width, blank lines, indentation, declaration
+   alignment), the headers (fields, order, text at 3 spaces, the Author and
+   Updated lines, `RETURNS`, `INPUTS` against the signature), the body
+   sections of section 6 (`DECLARE`, `INITIALIZE`, `EXIT PROCEDURE`, the
+   error handler) and the statement-level slips of section 7. The table
+   under "Rule IDs and suppression" lists every rule with what it reports.
+   One-line procedures and compact `Private` procedures are exempt from the
+   body-section checks. In a GitHub Actions workflow add `--format github`:
+   each finding becomes an `::error` / `::warning` annotation on the line it
+   names; the exit code does not change.
 3. Reformat by hand following the rules below. Formatting is **behavior
    preserving**: never rename public members, change signatures, reorder
    `Attribute` lines, alter string literals, or change logic. If a rule would
@@ -53,9 +38,8 @@ ones.
    changes what the caller sees), propose it instead of doing it.
 4. Run `python scripts/check_vba_style.py --fix <files>` to normalize
    whitespace, line endings and banner width, then run it again in report
-   mode until it is
-   clean (or every remaining warning is a deliberate exception you can name;
-   see "Rule IDs and suppression").
+   mode until it is clean (or every remaining warning is a deliberate
+   exception you can name; see "Rule IDs and suppression").
 5. Summarize what changed. Write header text in the repository's language
    (English by default) and never mention an AI assistant in comments.
 
@@ -195,8 +179,9 @@ always come last.
 Do not invent facts: if you
 cannot tell from the code why something exists, write what the code shows and
 flag the gap to the user rather than guessing. When you reformat without
-changing behavior, keep the existing `UPDATED` date; when you change behavior,
-set it to today.
+changing behavior, keep the existing date (the `Updated:` line of a procedure,
+the `UPDATED` field of a module or class); when you change behavior, set it to
+today.
 
 ## 5. Declarations section (top of module)
 
@@ -318,9 +303,10 @@ at 8 spaces. Nested blocks add 4 spaces per level from there.
   right after the apostrophe) outside any block that is not at 4 spaces. One
   finding per section and kind. Continuation lines (`ContinuationIndent`
   checks them), labels, `#If` lines, comments inside a block and
-  commented-out code (`'` followed by spaces) are not checked; a procedure with a line it cannot classify (`:` between
-  statements, a line number), with unbalanced blocks, or with a block opened
-  or closed inside `#If` ... `#End If` is not reported.
+  commented-out code (`'` followed by spaces) are not checked. A procedure
+  with a line it cannot classify (`:` between statements, a line number),
+  with unbalanced blocks, or with a block opened or closed inside `#If` ...
+  `#End If` is not reported.
 
 ### Error handling pattern
 

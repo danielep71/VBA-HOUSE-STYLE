@@ -935,10 +935,9 @@ def indent_problems(lines: list[str], first: int, last: int) -> list[tuple[int, 
     return sorted(out)
 
 
-def conditional_depth(lines: list[str], first: int, last: int) -> int:
-    """#If ... #End If regions opened in lines[first:last] and still open at
-    its end."""
-    depth = 0
+def conditional_depth(lines: list[str], first: int, last: int, depth: int = 0) -> int:
+    """#If ... #End If regions still open at lines[last], given that depth
+    regions are open at lines[first]."""
     for line in lines[first:last]:
         code = code_view(tokenize(line)).strip()
         if CC_IF_RE.match(code):
@@ -1082,6 +1081,9 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
             add("WARN", line_no, rule, msg)
     statements = {n - 1: code for n, code in logical_lines(lines, start) if code.strip()}
     procs: list[tuple[int, int]] = []
+    # #If regions open at cond_at, carried from one procedure to the next so
+    # that the file is read once.
+    cond_at, cond_depth = start, 0
     documented: set[int] = set()       # signature lines of procedures with a header
     i = start
     while i < len(lines):
@@ -1171,8 +1173,10 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
-        for line_no, rule, msg in continuation_problems(
-                lines, first, end, conditional_depth(lines, start, first)):
+        if first < cond_at:
+            cond_at, cond_depth = start, 0
+        cond_depth, cond_at = conditional_depth(lines, cond_at, first, cond_depth), first
+        for line_no, rule, msg in continuation_problems(lines, first, end, cond_depth):
             add("WARN", line_no, rule, f"{name}: {msg}")
         stmts = [(n, statements[n]) for n in range(k + 1, end) if n in statements]
         for line_no, rule, msg in handler_problems(lines, stmts, first, end):
@@ -1565,6 +1569,15 @@ def format_finding(fmt: str, path: Path, level: str, line_no: int, rule: str,
     return f"{level:5} {where}: [{rule}] {msg}"
 
 
+def format_read_error(fmt: str, path: Path, exc: OSError) -> str:
+    """The line for a file that cannot be read: an ERROR with no rule, since
+    there is no source to check."""
+    msg = f"cannot read the file ({exc.strerror or type(exc).__name__})"
+    if fmt == "github":
+        return f"::error file={_escape_property(path.as_posix())}::{_escape_data(msg)}"
+    return f"ERROR {path}: {msg}"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+")
@@ -1584,13 +1597,19 @@ def main(argv: list[str] | None = None) -> int:
 
     errors = 0
     for path in collect(args.paths):
-        if args.fix:
-            raw = path.read_bytes()
-            fixed = fix(raw)
-            if fixed != raw:
-                path.write_bytes(fixed)
-                print(f"fixed: {path}")
-        for level, line_no, rule, msg in check(path, args.max_line, frozenset(ignore)):
+        try:
+            if args.fix:
+                raw = path.read_bytes()
+                fixed = fix(raw)
+                if fixed != raw:
+                    path.write_bytes(fixed)
+                    print(f"fixed: {path}")
+            findings = check(path, args.max_line, frozenset(ignore))
+        except OSError as exc:
+            errors += 1
+            print(format_read_error(args.format, path, exc))
+            continue
+        for level, line_no, rule, msg in findings:
             errors += level == "ERROR"
             print(format_finding(args.format, path, level, line_no, rule, msg))
     print(f"{errors} error(s)")
