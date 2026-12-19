@@ -2,6 +2,9 @@
   "name": "vba-house-style",
   "version": "2.1.0",
   "description": "Format, write or review exported VBA source (.bas, .cls, .frm) in a fixed house style.",
+  "license": "MIT",
+  "repository": "https://github.com/danielep71/VBA-HOUSE-STYLE",
+  "homepage": "https://github.com/danielep71/VBA-HOUSE-STYLE#readme",
   "author": {
     "name": "Daniele Penza"
   }

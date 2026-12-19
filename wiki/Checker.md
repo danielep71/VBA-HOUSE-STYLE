@@ -15,7 +15,7 @@ this page is about running it.
 
 ## 🧰 Requirements
 
-- 🐍 Python 3.9 or later (it stops on 3.8).
+- 🐍 Python 3.9 or later; CI runs the tests on 3.9 and 3.12.
 - 📦 Standard library only: nothing to `pip install`.
 - 📄 One file: copy
   [`check_vba_style.py`](https://github.com/danielep71/VBA-HOUSE-STYLE/blob/main/skills/vba-house-style/scripts/check_vba_style.py)

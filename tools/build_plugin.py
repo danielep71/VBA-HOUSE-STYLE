@@ -7,9 +7,9 @@ Usage:
 Writes dist/vba-house-style-plugin-<version>.zip, where <version> comes from
 .claude-plugin/plugin.json; the build stops when the README plugin badge
 shows another version. The archive holds one top-level folder named after
-the plugin, containing .claude-plugin/plugin.json and skills/. Only files
-tracked by Git are included, so local scratch files never ship. Entry paths
-use forward slashes and keep each file's bytes as committed in the working
+the plugin, containing .claude-plugin/plugin.json, LICENSE and skills/. Only
+files tracked by Git are included, so local scratch files never ship. Entry
+paths use forward slashes and keep each file's bytes as committed in the working
 tree (the VBA example stays CRLF). Standard library only.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INCLUDE = (".claude-plugin/plugin.json", "skills/")
+INCLUDE = (".claude-plugin/plugin.json", "LICENSE", "skills/")
 
 
 def main() -> int:

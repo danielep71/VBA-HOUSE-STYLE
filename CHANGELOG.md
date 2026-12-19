@@ -7,6 +7,9 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ### Added
 
+- CI also runs the tests, the style check of the worked example and the
+  release self-test on Python 3.9, the oldest version the docs promise
+  (#87).
 - `tools/release_check.py` also checks that the `ref:` lines of `README.md`
   and `wiki/CI-integration.md` name the tag, and a test checks that the rule
   count in `README.md` matches the checker (#85). Both failed silently
@@ -22,6 +25,12 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   procedure, the `UPDATED` field of a module or class) and describes the
   checker in a short step 2 that points to the rule table, instead of a long
   list of checks that had fallen behind. Some paragraphs are re-wrapped.
+- The plugin ZIP includes `LICENSE` (#87), so the MIT notice travels with
+  every copy. `plugin.json` gains `license`, `repository` and `homepage`; the
+  marketplace description no longer says "Private". The release dry run also
+  starts on a pull request that changes `plugin.json`, `CHANGELOG.md`,
+  `README.md` or `wiki/CI-integration.md`, which is the "Prepare release"
+  pull request. The wiki no longer says that the checker "stops on 3.8".
 
 ## [2.1.0] - 2026-12-18
 
