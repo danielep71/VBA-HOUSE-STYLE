@@ -16,6 +16,9 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   find the open `#If` regions (#89). The output is identical; the time no
   longer grows with the square of the number of procedures (a module of
   14,000 lines took 3.4 s; 12,000 empty procedures took 38 s).
+- `tools/release_check.py --notes` failed with a `TypeError` on Python 3.9
+  (#91): `Path.write_text(newline=)` exists only from Python 3.10. The release
+  workflow runs on 3.12, so no release was affected.
 
 ### Added
 
@@ -25,6 +28,10 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   constant; and a test that the example of `wiki/Before-and-after.md` gives
   the findings the page promises.
 - `SECURITY.md`: how to report a vulnerability.
+- Tests for the parts the unit tests did not run (#91): `--fix` writing the
+  file from the command line, `tools/release_check.py` (tag, notes, `ref:`
+  lines and exit codes) and `tools/build_plugin.py` (what the ZIP holds and
+  when the build stops), each in a temporary folder.
 - FAQ entries for `ParamByVal`, `Separator`, `CaseElse` and `Align`.
 
 - CI also runs the tests, the style check of the worked example and the
