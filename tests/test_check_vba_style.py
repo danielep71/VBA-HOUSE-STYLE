@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import random
 import re
 import tempfile
@@ -1952,6 +1953,34 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(code, 1)
         where = cvs._escape_property(missing.as_posix())            # "C:" becomes "C%3A"
         self.assertTrue(lines[0].startswith(f"::error file={where}::cannot read"), lines)
+
+    def test_fix_option_rewrites_the_file_on_disk(self) -> None:
+        path = self.dir / "M_Test.bas"
+        raw = b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n\tDim A As Long  \r\n'
+        path.write_bytes(raw)
+        code, _ = self.run_main(str(path))
+        self.assertEqual(code, 1)                              # Tab and TrailingSpace are errors
+        code, lines = self.run_main("--fix", str(path))
+        self.assertEqual(code, 0)                              # the errors are gone after the fix
+        self.assertEqual([ln for ln in lines if ln.startswith("fixed:")], [f"fixed: {path}"])
+        self.assertEqual(path.read_bytes(), cvs.fix(raw))
+        self.assertNotEqual(path.read_bytes(), raw)
+        # Nothing left to fix: no message, and the file is not written again.
+        os.utime(path, ns=(10 ** 9, 10 ** 9))
+        before = path.read_bytes()
+        code, lines = self.run_main("--fix", str(path))
+        self.assertEqual(code, 0)
+        self.assertEqual([ln for ln in lines if ln.startswith("fixed:")], [])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(path.stat().st_mtime_ns, 10 ** 9)
+
+    def test_fix_option_reports_what_remains_with_the_right_exit_code(self) -> None:
+        path = self.dir / "M_Test.bas"
+        path.write_bytes(b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n\tDim A As Long\r\n')
+        code, lines = self.run_main("--fix", "--format", "github", str(path))
+        self.assertEqual(code, 0)                              # only warnings remain
+        self.assertTrue(any(ln.startswith("::warning file=") for ln in lines), lines)
+        self.assertFalse(any(ln.startswith("::error") for ln in lines), lines)
 
     def test_missing_folder_is_still_skipped(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()) as err:

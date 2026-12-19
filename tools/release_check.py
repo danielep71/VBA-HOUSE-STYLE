@@ -190,7 +190,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"release check failed: {exc}", file=sys.stderr)
         return 1
     if args.notes:
-        args.notes.write_text(notes, encoding="utf-8", newline="\n")
+        # Path.write_text(newline=) exists only from Python 3.10.
+        with args.notes.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(notes)
     print(f"release check ok: {args.tag}, CHANGELOG section of "
           f"{version_from_tag(args.tag)} ({len(notes.splitlines())} lines)")
     return 0
