@@ -1,11 +1,11 @@
-# Changelog
+# 📝 Changelog
 
 All notable changes to the `vba-house-style` plugin. Dates are in
 Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
-### Fixed
+### 🐛 Fixed
 
 - A named `.bas`, `.cls` or `.frm` path that does not exist or cannot be read
   no longer ends with a Python traceback (#89): the checker prints
@@ -20,7 +20,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   (#91): `Path.write_text(newline=)` exists only from Python 3.10. The release
   workflow runs on 3.12, so no release was affected.
 
-### Added
+### ✨ Added
 
 - Tests with damaged input (#89): a seeded run of 300 damaged files checks
   that `check` and `fix` never raise, that `fix` is idempotent, keeps the line
@@ -43,8 +43,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   before: the wiki still showed `ref: v1.8.0`, and the README said 43 WARN
   rules instead of 44.
 
-### Changed
+### 🔄 Changed
 
+- `docs/ISSUE_LABELS.md`, `docs/TRAFFIC.md`, `SECURITY.md` and this changelog
+  have a glyph in their headings, like the README and the wiki (#93). The
+  version headings of the changelog are unchanged. The anchor of the App setup
+  section is now `docs/TRAFFIC.md#-app-setup`, and the error message of the
+  daily traffic workflow points to it.
 - Documentation fixes (#85): the README counts 51 rules (7 ERROR, 44 WARN);
   the wiki workflow example pins the current tag; the FAQ says that `--fix`
   also widens banner lines; the wiki home table has the "No `VBA.`" row;
@@ -64,7 +69,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [2.1.0] - 2026-12-18
 
-### Changed
+### 🔄 Changed
 
 - Library calls are written without the `VBA.` qualifier (#81): `Len`,
   `Trim$`, `InStr`, not `VBA.Len`. `VBA.` stays only where a project name
@@ -75,7 +80,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [2.0.0] - 2026-12-16
 
-### Changed
+### 🔄 Changed
 
 - **Breaking:** every procedure header ends with two inline lines instead
   of the `UPDATED` field (#73): `' Author: <name>`, then
@@ -137,7 +142,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.9.0] - 2026-12-16
 
-### Added
+### ✨ Added
 
 - Reduced header for small `Public` and `Friend` procedures (#71): a body of
   at most 5 code lines may carry `PURPOSE`, `INPUTS`, `RETURNS`,
@@ -151,7 +156,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.8.1] - 2026-12-12
 
-### Fixed
+### 🐛 Fixed
 
 - Checker: two WARN false positives found by review after the 1.8.0 merges
   (#66). `ErrorCapture` reads a handler with one `#If` ... `#End If` region
@@ -162,14 +167,14 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   continued from a comment ending in ` _` as comment, so a continued
   statement written inside such a comment is no longer reported.
 
-### Changed
+### 🔄 Changed
 
 - CI and the label workflows use `actions/setup-node` v7.2.0, pinned to its
   commit SHA (#65, Dependabot).
 
 ## [1.8.0] - 2026-12-11
 
-### Added
+### ✨ Added
 
 - Daily traffic export (#52): `.github/workflows/daily-traffic.yml` keeps
   the traffic history beyond GitHub's 14 days. It reads the traffic API
@@ -228,7 +233,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   at the top of the README, and `assets/social-preview.jpg` (1280x640), the
   image uploaded as the repository's social preview.
 
-### Changed
+### 🔄 Changed
 
 - CI pins every Action to a commit SHA, like the other workflows, and checks
   out without persisted credentials (#47).
@@ -244,7 +249,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.7.0] - 2026-12-10
 
-### Added
+### ✨ Added
 
 - Checker: `--format github` prints each finding as a GitHub Actions
   annotation (#37): `::error` for ERROR and `::warning` for WARN, with
@@ -262,7 +267,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   directive does not count for declaration alignment. ERROR findings are
   never dropped and the exit code still depends only on them.
 
-### Changed
+### 🔄 Changed
 
 - Checker output (behavior change, #38): each text line shows the rule
   after the location (`WARN  path:12: [NextCounter] ...`), and the
@@ -275,7 +280,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.6.0] - 2026-11-25
 
-### Added
+### ✨ Added
 
 - Checker: WARN for header field values (#29): field text whose first line
   is not at 3 spaces, an `UPDATED` that is not a real `YYYY-MM-DD` date, a
@@ -298,13 +303,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   One finding per procedure and kind for section banners. Exit code and
   `--fix` are unchanged.
 
-### Documentation
+### 📖 Documentation
 
 - `SKILL.md`: one blank line above a section banner and none below it.
 
 ## [1.5.0] - 2026-11-25
 
-### Added
+### ✨ Added
 
 - Checker: WARN for a statement that is not at 8 spaces plus 4 per open
   block, and for an intent comment (text right after the apostrophe) outside
@@ -318,7 +323,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   inside `#If` ... `#End If` is not reported. One finding per section and
   kind. Exit code and `--fix` are unchanged.
 
-### Documentation
+### 📖 Documentation
 
 - `SKILL.md`: `Case` is indented 4 from `Select Case` and its statements 4
   more; `Else`, `ElseIf` and the closing statements sit at the column of
@@ -326,7 +331,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.4.0] - 2026-11-25
 
-### Added
+### ✨ Added
 
 - Checker: WARN for a `Sub`, `Function` or `Property` signature without
   `Public`, `Private` or `Friend` (`Static` alone does not count), for a
@@ -347,7 +352,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   header, intent comments and header fields are not checked. Exit code and
   `--fix` are unchanged.
 
-### Changed
+### 🔄 Changed
 
 - Checker: the `VBA.` qualifier is optional. The WARN for VBA library calls
   written without `VBA.` (#8) is removed, together with its name list
@@ -357,7 +362,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   collide with the library, and `M_Example.bas` uses the plain form (#20).
   Exit code and `--fix` are unchanged.
 
-### Documentation
+### 📖 Documentation
 
 - README: the feature table covers banner titles, visibility and constant
   names; the layout lists `.github/`, `docs/`, `CHANGELOG.md` and `LICENSE`;
@@ -369,7 +374,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.3.0] - 2026-11-21
 
-### Added
+### ✨ Added
 
 - Checker: WARN findings for procedure body sections: local variables or an
   error handler without a `DECLARE` section, `DECLARE` not starting with
@@ -392,7 +397,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   and parameters are not checked; `Strength` and `Intent` are not reported.
   No `--fix`.
 
-### Changed
+### 🔄 Changed
 
 - Checker: one tokenizer (code, string, date literal, comment) now feeds every
   statement rule, replacing the per-rule regular expressions. What the rules
@@ -403,7 +408,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.2.0] - 2026-11-21
 
-### Added
+### ✨ Added
 
 - Checker: WARN findings for statement-level conventions: `Next` without its
   counter, `:` between statements, `InStr` / `StrComp` without a compare mode,
@@ -413,18 +418,18 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   drift workflows and a guide, `docs/ISSUE_LABELS.md`.
 - `LICENSE` (MIT); the repository is now public.
 
-### Removed
+### 🗑️ Removed
 
 - `AGENTS.md` and `CLAUDE.md` (working instructions, kept out of the public
   repository).
 
 ## [1.1.1] - 2026-11-21
 
-### Changed
+### 🔄 Changed
 
 - Raised the version to test the marketplace sync on claude.ai.
 
-### Documentation
+### 📖 Documentation
 
 - README: the claude.ai steps after each release (**Check for updates**, then
   a new session) and the one-time setup, including pressing **Add** on the
@@ -432,13 +437,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.1.0] - 2026-11-21
 
-### Changed
+### 🔄 Changed
 
 - Calibrated the checker on real code: small `Private` helpers may use a
   compact `PURPOSE` + `UPDATED` header; extra header sections are allowed;
   string contents and declaration comments do not count toward line length.
 
-### Added
+### ✨ Added
 
 - Unit tests for the checker (standard library only).
 - The plugin build stops when the README badge version differs from
@@ -450,7 +455,7 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [1.0.0] - 2026-11-20
 
-### Added
+### ✨ Added
 
 - The `vba-house-style` skill: rules, workflow, a worked example
   (`M_Example.bas`) and the style checker with `--fix`.
