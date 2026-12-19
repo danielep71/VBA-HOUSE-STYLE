@@ -6,7 +6,7 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v2.1.1-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v2.1.2-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -140,7 +140,7 @@ repository, with the checker pinned to a release of this one:
 - uses: actions/checkout@v7
   with:
     repository: danielep71/VBA-HOUSE-STYLE
-    ref: v2.1.1
+    ref: v2.1.2
     path: .vba-house-style
 - uses: actions/setup-python@v7
   with:
@@ -244,6 +244,14 @@ vba-house-style/
 ├── SECURITY.md                     🔐 how to report a vulnerability
 └── LICENSE                         ⚖️ MIT
 ```
+
+## 🧭 Status
+
+The skill and the checker are feature-complete: the house style is fixed and
+the rules cover it. The repository stays open and is not archived. Bug
+reports and security reports are handled (see [SECURITY.md](SECURITY.md));
+new rules are not planned. This is a one-person project, so replies are on a
+best-effort basis.
 
 ## 🚀 Release a new version
 

@@ -65,6 +65,7 @@ DATE_RE = re.compile(
 REM_RE = re.compile(r"Rem\b", re.I)
 COMPARE_CONST_RE = re.compile(r"(?:VBA\.)?vb(?:Binary|Text|Database)Compare$", re.I)
 NAMED_COMPARE_RE = re.compile(r"Compare\s*:=", re.I)
+NAMED_ARG_RE = re.compile(r"\w+\s*:=")
 # Attribute records are VBE-managed export metadata, not statements.
 ATTRIBUTE_RE = re.compile(r"^Attribute\s+\w", re.I)
 LABEL_LINE_RE = re.compile(r"^\s*\w+:\s*$")
@@ -105,6 +106,10 @@ UPPER_SNAKE_RE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
 ALIGN_DECL_RE = re.compile(
     r"\s*(?:(?:Public|Private|Global|Friend|Dim|Static)\s+(?:Const\s+)?|Const\s+)"
     r"(?:WithEvents\s+)?\w+(?:\([^)]*\))?\s+(As)\s+", re.I)
+# A one-line Const without an As clause: it has a trailing comment column to
+# align, but no "As" column.
+ALIGN_CONST_RE = re.compile(
+    r"\s*(?:(?:Public|Private|Global|Friend)\s+)?Const\s+\w+\s*=", re.I)
 # Statement indentation (SKILL.md section 6): the intent comment at 4 spaces,
 # the code at 8, 4 more per open block. Select Case opens two levels: Case
 # sits one level in, its body two.
@@ -299,12 +304,16 @@ def code_length(line: str) -> int:
     without its trailing comment (tables and long literals are exempt from
     the line limit; the code around them is not)."""
     tokens = tokenize(line)
+    only_directive = False
     if tokens and tokens[-1][0] == COMMENT and "".join(t for _, t in tokens[:-1]).strip():
         m = DIRECTIVE_RE.search(tokens[-1][1])
         if m:
             rest = tokens[-1][1][:m.start()].rstrip()
-            tokens = tokens[:-1] + ([(COMMENT, rest)] if rest.strip("' ") else [])
+            only_directive = not rest.strip("' ")
+            tokens = tokens[:-1] + ([] if only_directive else [(COMMENT, rest)])
     bare = "".join('""' if kind == STRING else text for kind, text in tokens)
+    if only_directive:
+        bare = bare.rstrip()
     if DECL_RE.match(bare) and any(kind == COMMENT for kind, _ in tokens):
         bare = "".join('""' if kind == STRING else text for kind, text in tokens
                        if kind != COMMENT).rstrip()
@@ -1173,8 +1182,6 @@ def check(path: Path, max_line: int, ignore: frozenset[str] = frozenset()) -> li
                                                  f"{lines[end].strip()}, expected 1")
         for line_no, rule, msg in indent_problems(lines, first, end):
             add("WARN", line_no, rule, f"{name}: {msg}")
-        if first < cond_at:
-            cond_at, cond_depth = start, 0
         cond_depth, cond_at = conditional_depth(lines, cond_at, first, cond_depth), first
         for line_no, rule, msg in continuation_problems(lines, first, end, cond_depth):
             add("WARN", line_no, rule, f"{name}: {msg}")
@@ -1291,20 +1298,22 @@ def call_args(code: str, open_at: int) -> tuple[list[str], int] | None:
 
 
 def missing_compare(name: str, args: list[str]) -> bool:
-    """True when the InStr/StrComp call certainly has no compare argument.
-    The decision uses the argument count and named-argument syntax, never
-    the text of the inputs; an ambiguous call (a variable that may be the
-    compare mode) is not reported."""
+    """True when the InStr/StrComp call has no compare argument. The decision
+    uses the argument count and named-argument syntax, never the text of the
+    inputs. In VBA the start of InStr is required when compare is given, so
+    three positional arguments are (start, string1, string2) and only four
+    carry a compare mode; a third argument that is a compare constant is a
+    different mistake and is not reported."""
     if any(NAMED_COMPARE_RE.match(a) for a in args):
         return False
+    if any(NAMED_ARG_RE.match(a) for a in args):
+        return True
     if name.lower() == "strcomp":
         return len(args) == 2
     if len(args) == 2:
         return True
     if len(args) == 3:
-        if COMPARE_CONST_RE.fullmatch(args[2]):
-            return False
-        return re.fullmatch(r"\d+", args[0]) is not None
+        return COMPARE_CONST_RE.fullmatch(args[2]) is None
     return False
 
 
@@ -1464,7 +1473,8 @@ def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[in
     continued = False
     for n in range(first, last):
         wraps = code_view(tokenize(lines[n])).endswith(" _")
-        if not continued and not wraps and ALIGN_DECL_RE.match(lines[n]):
+        if not continued and not wraps and (ALIGN_DECL_RE.match(lines[n])
+                                            or ALIGN_CONST_RE.match(lines[n])):
             run.append(n)
         elif run:
             groups.append(run)
@@ -1474,7 +1484,7 @@ def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[in
         groups.append(run)
     out: list[tuple[int, str, str]] = []
     for run in groups:
-        as_cols = [ALIGN_DECL_RE.match(lines[n]).start(1) for n in run]
+        as_cols = {n: m.start(1) for n in run if (m := ALIGN_DECL_RE.match(lines[n]))}
         cmt_cols = {}
         for n in run:
             at = 0
@@ -1483,7 +1493,7 @@ def alignment_problems(lines: list[str], first: int, last: int) -> list[tuple[in
                         and not DIRECTIVE_ONLY_RE.match(text):
                     cmt_cols[n] = at
                 at += len(text)
-        for label, cols in (("As", dict(zip(run, as_cols))),
+        for label, cols in (("As", as_cols),
                             ("trailing comment", cmt_cols)):
             if not cols:
                 continue
@@ -1519,7 +1529,7 @@ def statement_findings(lines: list[str], start: int) -> list[Finding]:
             if missing_compare(name, args):
                 out.append(("WARN", n, "CompareMode", f"{name} without an explicit compare mode"))
         # vbNullString rather than "".
-        if EMPTY_COMPARE_RE.search(code) and not re.match(r"\s*(?:\w+\s+)*Const\b", code, re.I):
+        if EMPTY_COMPARE_RE.search(code) and not re.match(r"\s*#?(?:\w+\s+)*Const\b", code, re.I):
             out.append(("WARN", n, "NullString", 'use vbNullString instead of ""'))
         # Signatures: ByVal/ByRef and As.
         m = PROC_RE.match(code)
