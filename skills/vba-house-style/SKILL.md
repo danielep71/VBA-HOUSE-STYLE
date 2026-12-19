@@ -353,7 +353,9 @@ call is continued over several lines.
   `LenB(x) = 0` or `Len(x) = 0` for empty checks, and `vbNullString` rather
   than `""`.
 - Explicit compare mode in `InStr` / `StrComp` (`vbBinaryCompare` or
-  `vbTextCompare`).
+  `vbTextCompare`). `InStr` takes its start before the strings, so a call with
+  three arguments is (start, string1, string2) and has no compare mode;
+  `InStr(1, Text, Part, vbBinaryCompare)` has one.
 - `Next` always names its counter (`Next CharIndex`, `Next Ctl`).
 - One statement per line; no `:` statement separators. Single-line
   `If ... Then <one statement>` is allowed for guards and `Exit`.

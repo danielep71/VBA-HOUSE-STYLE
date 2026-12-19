@@ -7,6 +7,13 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ### 🐛 Fixed
 
+- `CompareMode` now reports `InStr` calls with a variable or an expression as
+  the start (`InStr(StartAt, Text, Part)`) and calls that use named arguments
+  without `Compare:=` (`InStr(Start:=1, String1:=A, String2:=B)`) (#98). VBA
+  requires the start when a compare mode is given, so three positional
+  arguments are never (string1, string2, compare). The rule only reports more
+  calls, as WARN: the exit code does not change. A third argument that is a
+  compare constant (`InStr(Text, Part, vbTextCompare)`) is still not reported.
 - `NullString` no longer reports `#Const EMPTY_TEXT = ""` (#99). It is a
   compile-time constant and cannot use `vbNullString`; `Const` was already
   exempt.

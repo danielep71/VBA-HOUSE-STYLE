@@ -361,6 +361,19 @@ class CheckerTest(unittest.TestCase):
         self.assertFinding(self.statements("N = InStr(1, Text, Part)"),
                            "InStr without an explicit compare mode")
 
+    def test_instr_with_variable_or_expression_start_warns(self) -> None:
+        for call in ("N = InStr(StartAt, Text, Part)", "N = VBA.InStr(1 + Offset, Text, Part)",
+                     "N = InStr(Len(Text) \\ 2, Text, Part)"):
+            self.assertFinding(self.statements(call), "InStr without an explicit compare mode")
+
+    def test_instr_with_named_arguments_and_no_compare_warns(self) -> None:
+        for call in ("N = VBA.InStr(Start:=1, String1:=A, String2:=B)",
+                     "N = InStr(String1:=A, String2:=B)",
+                     "N = InStr(1, String1:=A, String2:=B)"):
+            self.assertFinding(self.statements(call), "InStr without an explicit compare mode")
+        self.assertFinding(self.statements("N = StrComp(String1:=A, String2:=B)"),
+                           "StrComp without an explicit compare mode")
+
     def test_strcomp_without_compare_warns(self) -> None:
         self.assertFinding(self.statements("N = VBA.StrComp(A, B)"),
                            "StrComp without an explicit compare mode")
@@ -374,8 +387,15 @@ class CheckerTest(unittest.TestCase):
             "N = Item.InStr(Text)")
         self.assertNoFinding(findings, "explicit compare mode")
 
-    def test_instr_with_variable_compare_is_silent(self) -> None:
+    def test_instr_three_arguments_are_start_and_two_strings(self) -> None:
+        # VBA requires start when compare is given, so three positional
+        # arguments never carry a compare mode, whatever the third is named.
         findings = self.statements("N = VBA.InStr(Text, Part, Mode)")
+        self.assertFinding(findings, "InStr without an explicit compare mode")
+
+    def test_instr_with_variable_start_and_compare_is_silent(self) -> None:
+        findings = self.statements("N = InStr(StartAt, Text, Part, vbTextCompare)",
+                                   "N = InStr(1 + Offset, Text, Part, Mode)")
         self.assertNoFinding(findings, "explicit compare mode")
 
     def test_compare_in_input_names_does_not_count(self) -> None:

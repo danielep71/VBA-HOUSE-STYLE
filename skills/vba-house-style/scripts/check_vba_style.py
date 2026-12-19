@@ -65,6 +65,7 @@ DATE_RE = re.compile(
 REM_RE = re.compile(r"Rem\b", re.I)
 COMPARE_CONST_RE = re.compile(r"(?:VBA\.)?vb(?:Binary|Text|Database)Compare$", re.I)
 NAMED_COMPARE_RE = re.compile(r"Compare\s*:=", re.I)
+NAMED_ARG_RE = re.compile(r"\w+\s*:=")
 # Attribute records are VBE-managed export metadata, not statements.
 ATTRIBUTE_RE = re.compile(r"^Attribute\s+\w", re.I)
 LABEL_LINE_RE = re.compile(r"^\s*\w+:\s*$")
@@ -1299,20 +1300,22 @@ def call_args(code: str, open_at: int) -> tuple[list[str], int] | None:
 
 
 def missing_compare(name: str, args: list[str]) -> bool:
-    """True when the InStr/StrComp call certainly has no compare argument.
-    The decision uses the argument count and named-argument syntax, never
-    the text of the inputs; an ambiguous call (a variable that may be the
-    compare mode) is not reported."""
+    """True when the InStr/StrComp call has no compare argument. The decision
+    uses the argument count and named-argument syntax, never the text of the
+    inputs. In VBA the start of InStr is required when compare is given, so
+    three positional arguments are (start, string1, string2) and only four
+    carry a compare mode; a third argument that is a compare constant is a
+    different mistake and is not reported."""
     if any(NAMED_COMPARE_RE.match(a) for a in args):
         return False
+    if any(NAMED_ARG_RE.match(a) for a in args):
+        return True
     if name.lower() == "strcomp":
         return len(args) == 2
     if len(args) == 2:
         return True
     if len(args) == 3:
-        if COMPARE_CONST_RE.fullmatch(args[2]):
-            return False
-        return re.fullmatch(r"\d+", args[0]) is not None
+        return COMPARE_CONST_RE.fullmatch(args[2]) is None
     return False
 
 
