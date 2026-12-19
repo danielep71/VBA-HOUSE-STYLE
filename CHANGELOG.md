@@ -14,6 +14,16 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   arguments are never (string1, string2, compare). The rule only reports more
   calls, as WARN: the exit code does not change. A third argument that is a
   compare constant (`InStr(Text, Part, vbTextCompare)`) is still not reported.
+- `NullString` no longer reports `#Const EMPTY_TEXT = ""` (#99). It is a
+  compile-time constant and cannot use `vbNullString`; `Const` was already
+  exempt.
+- `Align` now includes a `Const` without an `As` clause (`Private Const
+  FIRST = 1  'First`) in its group, so its trailing comment is compared with
+  the group, and it no longer cuts the group in two (#99). There is no `As`
+  column for such a line.
+- `LineLength` no longer counts the padding before a trailing comment that is
+  only a `style-ignore` directive (#99): a declaration with an ordinary
+  comment was exempt, the same line with a directive was not.
 
 ## [2.1.1] - 2026-12-19
 

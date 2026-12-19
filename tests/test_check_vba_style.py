@@ -452,6 +452,10 @@ class CheckerTest(unittest.TestCase):
                                    "If Name = vbNullString Then")
         self.assertNoFinding(findings, "vbNullString")
 
+    def test_conditional_constant_with_empty_string_is_silent(self) -> None:
+        findings = self.statements('#Const EMPTY_TEXT = ""', '#Const Flag = ""')
+        self.assertNoFinding(findings, "vbNullString")
+
     def test_parameter_without_byval_or_byref_warns(self) -> None:
         findings = self.statements(signature="Public Sub M_Test_A(Name As String)")
         self.assertFinding(findings, "parameter Name has no ByVal or ByRef")
@@ -916,6 +920,26 @@ class CheckerTest(unittest.TestCase):
             "    Private mSecond     As String     'Second")
         self.assertFinding(findings, "WARN trailing comment is not aligned with its group "
                                      "(column 39, expected 41)")
+        self.assertNoFinding(findings, "As is not aligned")
+
+    def test_const_without_as_joins_the_alignment_group(self) -> None:
+        findings = self.declarations(
+            "    Private Const FIRST = 1        'First",
+            "    Private Const SECOND = 2 'Second")
+        self.assertFinding(findings, "WARN trailing comment is not aligned with its group "
+                                     "(column 30, expected 36)")
+        self.assertNoFinding(findings, "As is not aligned")
+        findings = self.declarations(
+            "    Private Const FIRST = 1   'First",
+            "    Private Const SECOND = 2  'Second",
+            "    Const THIRD = 3           'Third")
+        self.assertNoFinding(findings, "not aligned")
+
+    def test_const_without_as_aligns_with_a_const_that_has_one(self) -> None:
+        findings = self.declarations(
+            "    Private Const FIRST As Long = 1 'First",
+            "    Private Const SECOND = 2         'Second")
+        self.assertFinding(findings, "trailing comment is not aligned with its group")
         self.assertNoFinding(findings, "As is not aligned")
 
     def test_aligned_groups_are_silent_across_blank_lines(self) -> None:
@@ -1959,6 +1983,15 @@ class CheckerTest(unittest.TestCase):
         self.assertNotIn("LineLength", rules)
         rules = self.rules_of(module("M_Test", [code + " 'Sum of the totals " + "y" * 20]))
         self.assertIn("LineLength", rules)
+
+    def test_padding_before_a_directive_only_comment_is_not_measured(self) -> None:
+        decl = "    Private Const badName As Long = 1"
+        for tail in ("' Explanation", "' style-ignore: ConstCase"):
+            rules = self.rules_of(module("M_Test", [decl + " " * 88 + tail]))
+            self.assertNotIn("LineLength", rules, tail)
+        code = "        Total = " + "x" * 60
+        rules = self.rules_of(module("M_Test", [code + " " * 50 + "' style-ignore: NextCounter"]))
+        self.assertNotIn("LineLength", rules)
 
     # Unreadable files, run time and damaged input (#89).
     def test_missing_file_is_an_error_not_a_traceback(self) -> None:
