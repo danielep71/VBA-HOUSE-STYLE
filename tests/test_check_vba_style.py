@@ -1813,6 +1813,15 @@ class CheckerTest(unittest.TestCase):
         listed = re.findall(r"^\| `(\w+)` \| (ERROR|WARN) \|", skill, re.M)
         self.assertEqual(sorted(listed), sorted((k, v[0]) for k, v in cvs.RULES.items()))
 
+    def test_readme_counts_the_rules(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        match = re.search(r"There\s+are (\d+) rules: (\d+) ERROR, (\d+) WARN", readme)
+        self.assertIsNotNone(match, "README.md has no 'There are N rules: E ERROR, W WARN'")
+        levels = [v[0] for v in cvs.RULES.values()]
+        expected = (len(levels), levels.count("ERROR"), levels.count("WARN"))
+        self.assertEqual(tuple(int(g) for g in match.groups()), expected,
+                         "README.md rule count differs from RULES in check_vba_style.py")
+
     def test_unregistered_rule_is_refused(self) -> None:
         path = self.dir / "M_Test.bas"
         path.write_bytes(module("M_Test", []).encode("latin-1"))

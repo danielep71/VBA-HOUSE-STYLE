@@ -70,8 +70,8 @@ something useful, in the usual order.
 
 A `Public` or `Friend` procedure of at most 5 code lines may use a reduced
 header: `PURPOSE`, `INPUTS`, `RETURNS`, `ERROR POLICY` and the Author and
-Updated lines, plus any other field that says something useful. Event procedures and longer `Public`
-and `Friend` procedures use all nine.
+Updated lines, plus any other field that says something useful. Event
+procedures and longer `Public` and `Friend` procedures use all nine.
 
 ### ⚠️ `UpdatedDate`
 
@@ -89,10 +89,9 @@ banner:
 ```
 
 The rule reports the old `' UPDATED` label or an `' AUTHOR` label in a
-procedure header, an empty
-`Author`, a line not written exactly as `' Author: <name>` or
-`' Updated: YYYY-MM-DD`, and an Updated line that is not right after the
-Author line. To migrate, replace the two lines
+procedure header, an empty `Author`, a line not written exactly as
+`' Author: <name>` or `' Updated: YYYY-MM-DD`, and an Updated line that is
+not right after the Author line. To migrate, replace the two lines
 
 ```vb
 ' UPDATED
@@ -106,8 +105,8 @@ checker only asks that it is not empty. Module and class headers keep
 ### ⚠️ `InputsSignature`
 
 The names under `INPUTS` (lines at exactly 3 spaces holding one identifier)
-must match the parameters of the signature (letter case aside). A procedure without
-parameters says `None`.
+must match the parameters of the signature (letter case aside). A procedure
+without parameters says `None`.
 
 ### ⚠️ `TitleCenter`
 
@@ -222,8 +221,8 @@ line of a continued statement). Header and banner findings need `--ignore`
 
 ### 🤔 Does `--fix` change my code?
 
-No. It changes line endings, trailing whitespace and leading tabs only, and
-never the text of the `.frm` designer block
+No. It changes line endings, trailing whitespace, leading tabs and the width
+of banner lines only, and never the text of the `.frm` designer block
 ([details](Checker#---fix)).
 
 ## 🤖 The skill

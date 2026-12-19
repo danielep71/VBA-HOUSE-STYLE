@@ -37,7 +37,8 @@ flowchart LR
 - [ ] The **plugin** badge at the top of the README shows the same version:
       `tools/build_plugin.py` stops if the two differ.
 - [ ] The `ref:` in the README's workflow example and in
-      [CI integration](CI-integration#-the-workflow) names the new tag.
+      [CI integration](CI-integration#-the-workflow) names the new tag:
+      `tools/release_check.py` stops if either differs.
 - [ ] `CHANGELOG.md`: `[Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD`
       (Europe/Rome date), with a non-empty body.
 - [ ] CI is green on the final head of the release branch.

@@ -5,6 +5,24 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+
+- `tools/release_check.py` also checks that the `ref:` lines of `README.md`
+  and `wiki/CI-integration.md` name the tag, and a test checks that the rule
+  count in `README.md` matches the checker (#85). Both failed silently
+  before: the wiki still showed `ref: v1.8.0`, and the README said 43 WARN
+  rules instead of 44.
+
+### Changed
+
+- Documentation fixes (#85): the README counts 51 rules (7 ERROR, 44 WARN);
+  the wiki workflow example pins the current tag; the FAQ says that `--fix`
+  also widens banner lines; the wiki home table has the "No `VBA.`" row;
+  `SKILL.md` says which date to keep or set (the `Updated:` line of a
+  procedure, the `UPDATED` field of a module or class) and describes the
+  checker in a short step 2 that points to the rule table, instead of a long
+  list of checks that had fallen behind. Some paragraphs are re-wrapped.
+
 ## [2.1.0] - 2026-12-18
 
 ### Changed
@@ -29,8 +47,9 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   must not be empty; extra sections go before the Author line. Module and
   class headers keep `UPDATED`. New WARN rule `AuthorUpdated`: the old
   `' UPDATED` label or an `' AUTHOR` label in a procedure header, an empty
-  or misspelled Author line, a misspelled Updated line, and an Updated line that is not right
-  after the Author line; `UpdatedDate` also reads the Updated line.
+  or misspelled Author line, a misspelled Updated line, and an Updated line
+  that is not right after the Author line; `UpdatedDate` also reads the
+  Updated line.
   `SKILL.md` tells Claude to keep an existing author and, for a new
   procedure, to use the name the user gives or `git config user.name`.
   `M_Example.bas`, `README.md` and the wiki use the new lines.
