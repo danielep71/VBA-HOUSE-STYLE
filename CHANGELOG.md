@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-19
+
 ### 🐛 Fixed
 
 - `CompareMode` now reports `InStr` calls with a variable or an expression as
