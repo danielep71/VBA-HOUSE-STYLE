@@ -1950,7 +1950,8 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(lines[-1], "2 error(s)")                     # the good file was checked
         code, lines = self.run_main("--format", "github", "--fix", str(missing))
         self.assertEqual(code, 1)
-        self.assertTrue(lines[0].startswith(f"::error file={missing.as_posix()}::cannot read"), lines)
+        where = cvs._escape_property(missing.as_posix())            # "C:" becomes "C%3A"
+        self.assertTrue(lines[0].startswith(f"::error file={where}::cannot read"), lines)
 
     def test_missing_folder_is_still_skipped(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()) as err:
