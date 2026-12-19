@@ -5,7 +5,27 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A named `.bas`, `.cls` or `.frm` path that does not exist or cannot be read
+  no longer ends with a Python traceback (#89): the checker prints
+  `ERROR <path>: cannot read the file (<reason>)` (an `::error` annotation
+  with `--format github`), counts it, checks the other files and exits 1. A
+  missing folder is still skipped.
+- The checker no longer reads the file from the top for every procedure to
+  find the open `#If` regions (#89). The output is identical; the time no
+  longer grows with the square of the number of procedures (a module of
+  14,000 lines took 3.4 s; 12,000 empty procedures took 38 s).
+
 ### Added
+
+- Tests with damaged input (#89): a seeded run of 300 damaged files checks
+  that `check` and `fix` never raise, that `fix` is idempotent, keeps the line
+  count and leaves only CRLF; a test that the work done per procedure stays
+  constant; and a test that the example of `wiki/Before-and-after.md` gives
+  the findings the page promises.
+- `SECURITY.md`: how to report a vulnerability.
+- FAQ entries for `ParamByVal`, `Separator`, `CaseElse` and `Align`.
 
 - CI also runs the tests, the style check of the worked example and the
   release self-test on Python 3.9, the oldest version the docs promise
@@ -31,6 +51,9 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
   starts on a pull request that changes `plugin.json`, `CHANGELOG.md`,
   `README.md` or `wiki/CI-integration.md`, which is the "Prepare release"
   pull request. The wiki no longer says that the checker "stops on 3.8".
+- `wiki/Release-process.md` describes the dry run and the `ref:` check as
+  they are now, uses `vX.Y.Z` in its examples, and says that deleting a tag
+  needs the admin bypass when a tag ruleset restricts deletions.
 
 ## [2.1.0] - 2026-12-18
 

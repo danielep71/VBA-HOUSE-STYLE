@@ -241,6 +241,7 @@ vba-house-style/
 ├── wiki/                           📚 source of the wiki pages, published by hand
 ├── .gitattributes                  ↩️ CRLF for .bas, .cls and .frm
 ├── CHANGELOG.md                    📝 what changed in each version
+├── SECURITY.md                     🔐 how to report a vulnerability
 └── LICENSE                         ⚖️ MIT
 ```
 
