@@ -112,7 +112,7 @@ python skills\vba-house-style\scripts\check_vba_style.py --max-line 100 src\   #
 
 Every finding names its rule, for example
 `WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. There
-are 50 rules: 7 ERROR, 43 WARN. In short:
+are 51 rules: 7 ERROR, 44 WARN. In short:
 
 | Level | Covers |
 |---|---|
@@ -251,8 +251,10 @@ For maintainers.
 1. ✏️ Change the skill under `skills/vba-house-style/`.
 2. 🔢 Raise `version` in `.claude-plugin/plugin.json` (for example 1.0.0 to
    1.0.1), the **plugin** badge at the top of this file and the `ref:` in the
-   [workflow example](#in-a-github-actions-workflow). The build stops if the
-   badge and `plugin.json` differ.
+   [workflow example](#in-a-github-actions-workflow) and in the wiki page
+   [CI integration](wiki/CI-integration.md). The build stops if the badge and
+   `plugin.json` differ; the release check stops if either `ref:` differs
+   from the tag.
 3. 📝 In `CHANGELOG.md`, move `[Unreleased]` under the new version with its
    date.
 4. 🔀 Merge the task pull requests into `release/vX.Y.Z`, then integrate that

@@ -59,6 +59,7 @@ This wiki holds the longer guides that do not fit in the
 | 🧯 | **Error handling** | capture `Err` first, raise with `PROC_NAME` as the source, set local objects to `Nothing` |
 | ↘️ | **Two-level indent** | intent comment at 4 spaces, code at 8, 4 more per block |
 | 📐 | **Aligned declarations** | `As` and the trailing `'comment` in fixed columns |
+| 🔤 | **No `VBA.`** | write `Len`, not `VBA.Len`; keep `VBA.` only where a project name collides with a library function |
 | ↩️ | **CRLF, no tabs** | no trailing whitespace; the `.frm` designer block is left alone |
 | 🛡️ | **Behavior preserving** | formatting never renames public members, changes signatures or alters logic |
 
