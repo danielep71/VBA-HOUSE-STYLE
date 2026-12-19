@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-19
+
 ### 🐛 Fixed
 
 - A named `.bas`, `.cls` or `.frm` path that does not exist or cannot be read
