@@ -159,6 +159,11 @@ python skills\vba-house-style\scripts\check_vba_style.py skills\vba-house-style\
 python tools\release_check.py --self-test
 ```
 
+The checker is also run on 14 invented modules in
+[`tests/fixtures/`](tests/fixtures), and its output is compared with the stored
+one; see [`tests/fixtures/README.md`](tests/fixtures/README.md) to change it
+on purpose.
+
 On Ubuntu, CI also self-tests the label scripts (Node 22) and builds the
 plugin ZIP.
 

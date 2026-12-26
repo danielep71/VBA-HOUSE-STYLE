@@ -4,3 +4,7 @@
 *.frm text eol=crlf
 *.frx binary
 *.jpg binary
+
+# Fixture modules and their expected output keep the exact bytes: some modules
+# are wrong on purpose (LF endings, tabs, trailing spaces).
+tests/fixtures/** -text
