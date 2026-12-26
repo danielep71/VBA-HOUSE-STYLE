@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: danielep71/VBA-HOUSE-STYLE
-          ref: v2.1.2
+          ref: v2.2.0
           path: .vba-house-style
           persist-credentials: false
 
@@ -71,7 +71,7 @@ jobs:
 
 | | Choice | Why |
 |---|---|---|
-| 📌 | `ref: v2.1.2` | a release tag: the rules do not change under you; raise it on purpose |
+| 📌 | `ref: v2.2.0` | a release tag: the rules do not change under you; raise it on purpose |
 | 🔒 | `permissions: contents: read` | the job only reads |
 | 🔑 | `persist-credentials: false` | no token is left in the checkout |
 | 🐍 | `python-version: "3.12"` | any 3.9 or later works |
