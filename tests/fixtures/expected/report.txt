@@ -1,0 +1,36 @@
+WARN  modules/C_BadClass.cls:24: [InputsComponent] component INPUTS is not 'None at class level'
+WARN  modules/C_BadClass.cls:68: [BlankSignature] Count: 2 blank lines after the signature, expected 1
+ERROR modules/M_BadBanners.bas:60: [BannerWidth] banner is 81 chars, expected 80
+ERROR modules/M_BadBanners.bas:115: [BannerWidth] banner is 78 chars, expected 80
+WARN  modules/M_BadDeclarations.bas:44: [Align] As is not aligned with its group (column 34, expected 41)
+WARN  modules/M_BadDeclarations.bas:44: [Align] trailing comment is not aligned with its group (column 50, expected 65)
+WARN  modules/M_BadDeclarations.bas:121: [Align] M_Invoice_Total: As is not aligned with its group (column 22, expected 18)
+WARN  modules/M_BadDeclarations.bas:121: [Align] M_Invoice_Total: trailing comment is not aligned with its group (column 33, expected 26)
+WARN  modules/M_BadDeclarations.bas:120: [LocalName] local variable lngIndex has a Hungarian prefix (lng)
+WARN  modules/M_BadDeclarations.bas:44: [ConstCase] constant maxLines is not UPPER_SNAKE_CASE
+WARN  modules/M_BadErrorHandling.bas:181: [ErrorCapture] M_Invoice_Total: first statement after ErrorHandler: does not read Err
+WARN  modules/M_BadErrorHandling.bas:189: [RaiseSource] M_Invoice_Total: Err.Raise source is a string literal, expected PROC_NAME
+WARN  modules/M_BadErrorHandling.bas:121: [SetNothing] M_Invoice_Total: local object Cache is not set to Nothing in EXIT PROCEDURE
+WARN  modules/M_BadErrorHandling.bas:136: [OnErrorInit] M_Invoice_Total: On Error GoTo ErrorHandler is not in INITIALIZE
+WARN  modules/M_BadErrorHandling.bas:179: [ExitProcedure] M_Invoice_Total: no Exit Function in EXIT PROCEDURE before ErrorHandler:
+ERROR modules/M_BadHeaders.bas: [OptionExplicit] missing Option Explicit
+WARN  modules/M_BadHeaders.bas: [ComponentHeader] no ' MODULE: / ' CLASS: component header
+WARN  modules/M_BadHeaders.bas:136: [HeaderMissing] M_Strings_IsLong: header missing PURPOSE, Author line, Updated line
+ERROR modules/M_BadLineEndings.bas: [CrLf] line endings are not all CRLF
+ERROR modules/M_BadLineEndings.bas: [FinalCrLf] file does not end with CRLF
+ERROR modules/M_BadName.bas: [VbName] VB_Name "M_Renamed" does not match file name
+WARN  modules/M_BadName.bas:128: [ProcName] M_Strings_Kind: PROC_NAME is "M_BadName.M_Strings_Kind", expected "M_Renamed.M_Strings_Kind"
+WARN  modules/M_BadStatements.bas:86: [CompareMode] InStr without an explicit compare mode
+WARN  modules/M_BadStatements.bas:90: [ParamByVal] M_Strings_Kind: parameter Code has no ByVal or ByRef
+WARN  modules/M_BadStatements.bas:90: [Scope] M_Strings_Kind: no Public, Private or Friend
+WARN  modules/M_BadStatements.bas:171: [ReturnType] M_Strings_IsLong: no As return type
+WARN  modules/M_BadStatements.bas:191: [Separator] statement separator ':' (one statement per line)
+WARN  modules/M_BadStatements.bas:191: [NullString] use vbNullString instead of ""
+WARN  modules/M_BadStatements.bas:143: [CaseElse] Select Case without Case Else
+ERROR modules/M_BadWhitespace.bas:44: [Tab] tab character
+ERROR modules/M_BadWhitespace.bas:120: [TrailingSpace] trailing whitespace
+ERROR modules/M_BadWhitespace.bas:213: [TrailingSpace] trailing whitespace
+WARN  modules/M_BadWhitespace.bas:44: [Align] As is not aligned with its group (column 38, expected 41)
+WARN  modules/M_BadWhitespace.bas:44: [Align] trailing comment is not aligned with its group (column 62, expected 65)
+WARN  modules/M_Directives.bas:151: [LineLength] line is 164 chars (> 120)
+9 error(s)

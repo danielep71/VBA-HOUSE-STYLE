@@ -403,7 +403,8 @@ findings never are.
 
 - `--ignore RULE[,RULE...]` (repeatable) drops the named rules everywhere,
   for example to adopt the style one rule at a time. An unknown rule or an
-  ERROR rule stops the checker with exit code 2.
+  ERROR rule stops the checker with exit code 2. So does a path that does not
+  exist, before anything is checked or fixed.
 - A trailing comment that ends in `style-ignore: RULE[, RULE]` drops the
   named rules on that code line only, for a deliberate exception:
   `Dim strLegacy As String ' style-ignore: LocalName`. The directive works

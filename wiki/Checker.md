@@ -89,14 +89,17 @@ request it names. The summary line and the exit code do not change.
 |---|---|
 | `0` | ✅ no ERROR finding; WARN findings may remain |
 | `1` | ❌ at least one ERROR finding, or a named `.bas` / `.cls` / `.frm` file that cannot be read: it is reported as `ERROR <path>: cannot read the file (<reason>)`, counted in the summary, and the other files are still checked |
-| `2` | ⛔ bad arguments: an unknown option, no `PATH`, an unknown rule in `--ignore`, or an ERROR rule in `--ignore` |
+| `2` | ⛔ bad arguments: an unknown option, no `PATH`, a `PATH` that does not exist, an unknown rule in `--ignore`, or an ERROR rule in `--ignore`. Nothing is checked or fixed |
 
 > ⚠️ **Warnings never fail the run.** To fail CI on warnings too, see
 > [CI integration](CI-integration#-fail-on-warnings-too).
 >
-> ⚠️ **A folder that does not exist is skipped**, with
-> `skip (not .bas/.cls/.frm): <path>` on stderr, and the run can still end
-> with `0`. Check the path when a run looks too clean.
+> ⚠️ **A path that does not exist stops the run** with exit code `2` and
+> `path does not exist: <path>` on stderr, before anything is checked or fixed.
+> Two cases still end with `0`: a folder with no `.bas`, `.cls` or `.frm` file
+> prints `no .bas/.cls/.frm file found: <path>` on stderr, and an existing file
+> of another type is skipped with `skip (not .bas/.cls/.frm): <path>`. Read
+> stderr when a run looks too clean.
 
 ## 🧽 `--fix`
 
