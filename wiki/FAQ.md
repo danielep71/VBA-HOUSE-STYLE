@@ -234,8 +234,10 @@ count; the code around them does. Break the line after an operator with
 
 ### 🤔 The run is clean, but I expected findings
 
-Check the path: a folder that does not exist is skipped with
-`skip (not .bas/.cls/.frm)` on stderr, and the run can still end with `0`.
+Read stderr. A path that does not exist stops the run with exit code `2`, so
+that case cannot look clean. Two cases can: a folder with no `.bas`, `.cls` or
+`.frm` file prints `no .bas/.cls/.frm file found: <path>`, and a file of
+another type is skipped with `skip (not .bas/.cls/.frm)`. Both end with `0`.
 
 ### ⛔ `--ignore Tab` stops with exit code 2
 

@@ -5,6 +5,33 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-26
+
+### ✨ Added
+
+- `tests/fixtures/` holds 14 invented modules (4 clean, 10 wrong on purpose)
+  and the checker output on them. `tests/test_fixtures.py` compares the report,
+  the bytes after `--fix` and the report after `--fix` with the stored files,
+  and fails with a diff when a rule change alters any finding.
+  `python tests/fixtures/regenerate.py` rebuilds the expected files after a
+  deliberate change. The plugin ZIP does not contain the fixtures (#107).
+
+### 🔄 Changed
+
+- A `PATH` that does not exist now stops the checker with exit code `2` and
+  `path does not exist: <path>` on stderr, before anything is checked or
+  fixed. Before, a missing folder was skipped and the run ended with `0`, so
+  a typo in a CI job passed green; a missing `.bas` file ended with `1`.
+  **Migration:** a job that passes a wrong path now fails; fix the path. A
+  folder with no `.bas`, `.cls` or `.frm` file still ends with `0` and prints
+  `no .bas/.cls/.frm file found: <path>` on stderr (#108).
+
+### 📖 Documentation
+
+- README, the wiki (Checker, FAQ, CI integration) and `SKILL.md` describe the
+  new exit code `2` and no longer say a missing path "can still end with 0"
+  (#108).
+
 ## [2.1.2] - 2026-12-19
 
 ### 🐛 Fixed

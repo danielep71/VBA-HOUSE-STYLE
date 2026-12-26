@@ -1994,17 +1994,26 @@ class CheckerTest(unittest.TestCase):
         self.assertNotIn("LineLength", rules)
 
     # Unreadable files, run time and damaged input (#89).
-    def test_missing_file_is_an_error_not_a_traceback(self) -> None:
+    def test_unreadable_file_is_an_error_not_a_traceback(self) -> None:
         good = self.dir / "M_Good.bas"
         good.write_bytes(module("M_Good", []).replace("Option Explicit", "").encode("latin-1"))
-        missing = self.dir / "M_Missing.bas"
-        code, lines = self.run_main(str(missing), str(good))
+        locked = self.dir / "M_Locked.bas"
+        locked.write_bytes(b"")
+        real_read_bytes = Path.read_bytes
+
+        def read_bytes(path: Path) -> bytes:
+            if path == locked:
+                raise PermissionError(13, "Permission denied")
+            return real_read_bytes(path)
+
+        with mock.patch.object(Path, "read_bytes", read_bytes):
+            code, lines = self.run_main(str(locked), str(good))
+            self.assertEqual(code, 1)
+            self.assertEqual(lines[0], f"ERROR {locked}: cannot read the file (Permission denied)")
+            self.assertEqual(lines[-1], "2 error(s)")                 # the good file was checked
+            code, lines = self.run_main("--format", "github", "--fix", str(locked))
         self.assertEqual(code, 1)
-        self.assertTrue(lines[0].startswith(f"ERROR {missing}: cannot read the file ("), lines)
-        self.assertEqual(lines[-1], "2 error(s)")                     # the good file was checked
-        code, lines = self.run_main("--format", "github", "--fix", str(missing))
-        self.assertEqual(code, 1)
-        where = cvs._escape_property(missing.as_posix())            # "C:" becomes "C%3A"
+        where = cvs._escape_property(locked.as_posix())             # "C:" becomes "C%3A"
         self.assertTrue(lines[0].startswith(f"::error file={where}::cannot read"), lines)
 
     def test_fix_option_rewrites_the_file_on_disk(self) -> None:
@@ -2035,11 +2044,65 @@ class CheckerTest(unittest.TestCase):
         self.assertTrue(any(ln.startswith("::warning file=") for ln in lines), lines)
         self.assertFalse(any(ln.startswith("::error") for ln in lines), lines)
 
-    def test_missing_folder_is_still_skipped(self) -> None:
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            code, lines = self.run_main(str(self.dir / "nowhere"))
-        self.assertEqual((code, lines), (0, ["0 error(s)"]))
-        self.assertIn("skip (not .bas/.cls/.frm)", err.getvalue())
+    def run_main_exit(self, *argv: str) -> tuple[int, str, str]:
+        """Exit code, stdout and stderr of a run that may stop in argparse."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cvs.main(list(argv))
+            except SystemExit as exc:
+                code = int(exc.code)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_missing_folder_stops_with_exit_code_2(self) -> None:
+        code, out, err = self.run_main_exit(str(self.dir / "nowhere"))
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")                       # no "N error(s)" summary
+        self.assertIn("path does not exist", err)
+        self.assertIn("nowhere", err)
+
+    def test_missing_file_stops_with_exit_code_2(self) -> None:
+        code, out, err = self.run_main_exit(str(self.dir / "M_Missing.bas"))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("M_Missing.bas", err)
+
+    def test_missing_path_next_to_a_valid_one_checks_and_fixes_nothing(self) -> None:
+        path = self.dir / "M_Test.bas"
+        before = b'Attribute VB_Name = "M_Test"\r\nOption Explicit\r\n\tDim A As Long\r\n'
+        path.write_bytes(before)
+        code, out, err = self.run_main_exit("--fix", str(path), str(self.dir / "nowhere"))
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(path.read_bytes(), before)     # --fix wrote nothing
+        self.assertIn("nowhere", err)
+        self.assertNotIn("M_Test.bas", err)             # only the missing path is named
+
+    def test_every_missing_path_is_named(self) -> None:
+        code, _, err = self.run_main_exit(str(self.dir / "one"), str(self.dir / "two"))
+        self.assertEqual(code, 2)
+        self.assertIn("one", err)
+        self.assertIn("two", err)
+
+    def test_empty_folder_gives_a_notice_and_exit_code_0(self) -> None:
+        empty = self.dir / "empty"
+        empty.mkdir()
+        code, out, err = self.run_main_exit(str(empty))
+        self.assertEqual((code, out), (0, "0 error(s)\n"))
+        self.assertIn("no .bas/.cls/.frm file found", err)
+        self.assertIn("empty", err)
+
+    def test_folder_with_a_module_gives_no_notice(self) -> None:
+        folder = self.dir / "src"
+        folder.mkdir()
+        (folder / "M_Test.bas").write_bytes(module("M_Test", []).encode("latin-1"))
+        _, _, err = self.run_main_exit(str(folder))
+        self.assertNotIn("no .bas/.cls/.frm file found", err)
+
+    def test_existing_file_that_is_not_vba_is_still_skipped(self) -> None:
+        other = self.dir / "notes.txt"
+        other.write_text("x", encoding="latin-1")
+        code, out, err = self.run_main_exit(str(other))
+        self.assertEqual((code, out), (0, "0 error(s)\n"))
+        self.assertIn("skip (not .bas/.cls/.frm)", err)
 
     def test_check_reads_each_line_a_bounded_number_of_times(self) -> None:
         def tokenize_calls(procedures: int) -> int:

@@ -6,7 +6,7 @@
 
 **One skill, one style: exported VBA that reads the same in every repository.**
 
-[![Plugin](https://img.shields.io/badge/plugin-v2.1.2-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
+[![Plugin](https://img.shields.io/badge/plugin-v2.2.0-6f42c1?style=for-the-badge)](.claude-plugin/plugin.json)
 [![VBA](https://img.shields.io/badge/VBA-.bas%20%C2%B7%20.cls%20%C2%B7%20.frm-217346?style=for-the-badge)](skills/vba-house-style/references/M_Example.bas)
 [![Python](https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB?style=for-the-badge&logo=python&logoColor=white)](skills/vba-house-style/scripts/check_vba_style.py)
 [![EOL](https://img.shields.io/badge/line%20endings-CRLF-555555?style=for-the-badge)](.gitattributes)
@@ -108,7 +108,7 @@ python skills\vba-house-style\scripts\check_vba_style.py --max-line 100 src\   #
 |---|---|
 | `0` | no ERROR finding (WARN findings may remain) |
 | `1` | at least one ERROR finding |
-| `2` | bad arguments, including an unknown or ERROR rule in `--ignore` |
+| `2` | bad arguments: a path that does not exist, or an unknown or ERROR rule in `--ignore` |
 
 Every finding names its rule, for example
 `WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. There
@@ -140,7 +140,7 @@ repository, with the checker pinned to a release of this one:
 - uses: actions/checkout@v7
   with:
     repository: danielep71/VBA-HOUSE-STYLE
-    ref: v2.1.2
+    ref: v2.2.0
     path: .vba-house-style
 - uses: actions/setup-python@v7
   with:
@@ -158,6 +158,11 @@ python -m unittest discover -s tests
 python skills\vba-house-style\scripts\check_vba_style.py skills\vba-house-style\references
 python tools\release_check.py --self-test
 ```
+
+The checker is also run on 14 invented modules in
+[`tests/fixtures/`](tests/fixtures), and its output is compared with the stored
+one; see [`tests/fixtures/README.md`](tests/fixtures/README.md) to change it
+on purpose.
 
 On Ubuntu, CI also self-tests the label scripts (Node 22) and builds the
 plugin ZIP.

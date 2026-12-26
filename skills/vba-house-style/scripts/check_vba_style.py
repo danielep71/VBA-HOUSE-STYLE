@@ -7,7 +7,9 @@ Usage:
 
 PATH may be a .bas/.cls/.frm file or a folder (searched recursively).
 
-Report mode lists findings and exits 1 when any ERROR is found.
+Report mode lists findings and exits 1 when any ERROR is found. A PATH that
+does not exist stops the run with exit code 2 before anything is checked or
+fixed; a folder with no .bas/.cls/.frm file only prints a notice on stderr.
 --fix rewrites only what cannot change behavior: line endings to CRLF, a
 final CRLF, trailing whitespace, leading tabs (4 spaces each), and banner
 lines made of one character (all dashes or all equals signs), which it brings
@@ -1547,7 +1549,10 @@ def collect(paths: list[str]) -> list[Path]:
     files: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
-            files += sorted(f for f in p.rglob("*") if f.suffix.lower() in SUFFIXES)
+            found = sorted(f for f in p.rglob("*") if f.suffix.lower() in SUFFIXES)
+            if not found:
+                print(f"no .bas/.cls/.frm file found: {p}", file=sys.stderr)
+            files += found
         elif p.suffix.lower() in SUFFIXES:
             files.append(p)
         else:
@@ -1604,6 +1609,10 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(f"--ignore: unknown rule {rule!r}")
         if RULES[rule][0] != "WARN":
             ap.error(f"--ignore: {rule!r} is an ERROR rule and cannot be ignored")
+
+    missing = [p for p in args.paths if not Path(p).exists()]
+    if missing:
+        ap.error("path does not exist: " + ", ".join(missing))
 
     errors = 0
     for path in collect(args.paths):
