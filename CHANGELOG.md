@@ -5,6 +5,8 @@ Europe/Rome time. Versions follow `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-26
+
 ### ✨ Added
 
 - `tests/fixtures/` holds 14 invented modules (4 clean, 10 wrong on purpose)
