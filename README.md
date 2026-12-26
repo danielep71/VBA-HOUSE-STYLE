@@ -108,7 +108,7 @@ python skills\vba-house-style\scripts\check_vba_style.py --max-line 100 src\   #
 |---|---|
 | `0` | no ERROR finding (WARN findings may remain) |
 | `1` | at least one ERROR finding |
-| `2` | bad arguments, including an unknown or ERROR rule in `--ignore` |
+| `2` | bad arguments: a path that does not exist, or an unknown or ERROR rule in `--ignore` |
 
 Every finding names its rule, for example
 `WARN  src\M_X.bas:12: [NextCounter] Next without the counter name`. There

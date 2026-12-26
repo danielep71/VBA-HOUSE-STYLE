@@ -92,9 +92,11 @@ jobs:
 
 ## 🚨 Fail on warnings too
 
-The checker exits `1` only on ERROR findings. To fail the job on any finding,
-replace the last step with this one. `shell: bash` matters: it turns on
-`pipefail`, so an ERROR still fails the step through the pipe.
+The checker exits `1` only on ERROR findings (and `2` for bad arguments, such as
+a path that does not exist, so a typo in the folder name fails the job). To fail
+the job on any finding, replace the last step with this one. `shell: bash`
+matters: it turns on `pipefail`, so an ERROR still fails the step through the
+pipe.
 
 ```yaml
       - name: Check the VBA house style (warnings fail)
